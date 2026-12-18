@@ -1,0 +1,16 @@
+/outputs/
+**/feedback/
+**/packed/
+**/release/
+**/suite/
+**/lib/
+**/__pycache__/
+.venv/
+*.pyc
+*.log
+*.zip
+*.ini
+.env*
+**/Saves/
+/Server/
+**/mod_storage/

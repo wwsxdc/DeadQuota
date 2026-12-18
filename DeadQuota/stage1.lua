@@ -1,0 +1,23 @@
+cmd(p,"PlaceFOB",{x=90,y=10,z=0})
+assert(not s.fob.initialized)
+cmd(p,"PlaceFOB",{x=10,y=10,z=0})
+cmd(b,"PlaceFOB",{x=10,y=11,z=0})
+assert(sync.quotaTarget==507 and s.fob.y==10)
+pod=D.container(s.pod,"DQ_Pod")
+pod:AddItem("Base.Generator") pod:AddItem("Base.Battery")
+b.x=30 cmd(b,"SubmitContainer",s.pod) assert(s.credits==0)
+b.x=10 cmd(b,"SubmitContainer",s.pod) cmd(p,"SubmitContainer",s.pod)
+assert(sync.credits==125 and sync.quotaProgress==125)
+cmd(p,"BuySupply",{itemId=1}) cmd(b,"BuySupply",{itemId=1})
+assert(s.credits==5 and s.serial==1)
+age=72 D.deadline(s,age)
+assert(s.cycleEndHour==96 and s.credits==2)
+age=s.sirenDue
+for j=1,3 do real=real+20 run("OnTick") end
+assert(sounds==3)
+s.quotaProgress=507 age=96 D.deadline(s,age)
+assert(s.cycle==2 and s.requiredSpecial=="BlackBox")
+D.start(s,5,age) s.quotaProgress=5000 cmd(p,"Beacon")
+for j=1,420 do real=real+1 run("OnTick") end
+assert(s.won)
+s.won=false D.start(s,3,age)
