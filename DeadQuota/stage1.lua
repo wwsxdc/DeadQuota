@@ -1,23 +1,30 @@
-cmd(p,"PlaceFOB",{x=90,y=10,z=0})
-assert(not s.fob.initialized)
-cmd(p,"PlaceFOB",{x=10,y=10,z=0})
-cmd(b,"PlaceFOB",{x=10,y=11,z=0})
-assert(sync.quotaTarget==507 and s.fob.y==10)
-pod=D.container(s.pod,"DQ_Pod")
-pod:AddItem("Base.Generator") pod:AddItem("Base.Battery")
-b.x=30 cmd(b,"SubmitContainer",s.pod) assert(s.credits==0)
-b.x=10 cmd(b,"SubmitContainer",s.pod) cmd(p,"SubmitContainer",s.pod)
-assert(sync.credits==125 and sync.quotaProgress==125)
-cmd(p,"BuySupply",{itemId=1}) cmd(b,"BuySupply",{itemId=1})
-assert(s.credits==5 and s.serial==1)
-age=72 D.deadline(s,age)
-assert(s.cycleEndHour==96 and s.credits==2)
-age=s.sirenDue
-for j=1,3 do real=real+20 run("OnTick") end
-assert(sounds==3)
-s.quotaProgress=507 age=96 D.deadline(s,age)
-assert(s.cycle==2 and s.requiredSpecial=="BlackBox")
-D.start(s,5,age) s.quotaProgress=5000 cmd(p,"Beacon")
-for j=1,420 do real=real+1 run("OnTick") end
-assert(s.won)
-s.won=false D.start(s,3,age)
+require "DQ_NightServer"
+require "DQ_AdaptServer"
+require "DQ_Hazards"
+function prep(user,name)
+ function user:getUsername() return name end
+ function user:getVehicle() end
+ function user:getTotalBlood() return 0 end
+ function user:getTorchStrength() return 0 end
+ function user:getBodyDamage() return {getNumPartsBleeding=function() return 0 end} end
+ function user.c:containsTypeRecurse(k) return self:getFirstTypeRecurse(k)~=nil end
+ function user.c:getFirstTypeRecurse(k)
+  for _,item in ipairs(self.items) do if item:getFullType()==k then item.c=self return item end end
+ end
+ user.x=8164 user.y=11268
+end
+prep(p,"p") prep(b,"b")
+D.join(p,s) D.join(p,s)
+assert(#p.c.items==6 and s.fob.initialized and s.finish==231)
+assert(D.target(1,2)==490 and D.target(2,2)==1120 and D.target(3,2)==1960)
+assert(D.target(3,1)==1400 and D.target(1,3)==630)
+assert(s.quotaTarget==490)
+local a=D.adapt()
+assert(a.lv.vehicle==1 and a.lv.fire+a.lv.firearm+a.lv.melee+a.lv.blood==1)
+a.points.fire=35 D.scan(s) assert(a.lv.fire==2)
+D.weaken() assert(a.lv.fire<2)
+s.quotaProgress=490
+cmd(p,"CloseCycleEarly")
+assert(s.cycle==2 and s.credits==70 and s.finish==231)
+s.quotaProgress=1120 cmd(p,"CloseCycleEarly") assert(s.cycle==2)
+s.deliveredSpecialCount=1 cmd(p,"CloseCycleEarly") assert(s.cycle==3 and s.credits==230)

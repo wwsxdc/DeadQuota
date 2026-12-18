@@ -1,9 +1,15 @@
 from pathlib import Path
 import math, json, zipfile, shutil, wave, array, random, re, sys, uuid
-out=Path("../outputs")
+ROOT=Path(__file__).resolve().parent
+out=ROOT.parent/"outputs"
 out.mkdir(exist_ok=True,parents=True)
 rng=random.Random(310)
+VERSION="0.4.0"
 items={
+ "ThermiteRig":("Термитная установка","Thermite rig",""),
+ "HotwireKit":("Набор зажигания","Hotwire kit",""),
+ "SilentCutter":("Бесшумный резак","Silent cutter",""),
+ "FieldGPS":("Полевой GPS","Field GPS",""),
  "BioSample":("Био-образец","Bio Sample","Antibiotics"),
  "BlackBox":("Чёрный ящик","Black Box","RadioBlack"),
  "ScreamerGland":("Железа Крикуна","Screamer Gland","Bandage"),
@@ -11,23 +17,9 @@ items={
  "Jammer":("Глушилка FOB","FOB jammer","Battery"),
  "Suppressor":("Глушитель","Suppressor","ElectronicsScrap"),
  "Serum":("Антивирусная сыворотка","Antiviral Serum","Antibiotics")}
-sounds={"ScreamerCharge":2.5,"ScreamerIdle":1.1,"ScreamerRoar":1.55,"DropPod":1.6,"Siren":3,"SampleBeep":0.18}
-def audio(path,name,duration):
- rate=22050; frames=array.array("h"); phase=0; noise=0
- for i in range(round(rate*duration)):
-  t=i/rate; u=t/duration
-  freq={"ScreamerCharge":115+460*u*u,"ScreamerIdle":82+8*math.sin(12*t),"ScreamerRoar":170-110*u,"DropPod":510*(1-u)**3+40,"Siren":640+165*math.sin(6*t),"SampleBeep":1230}[name]
-  phase+=math.tau*freq/rate
-  noise=0.76*noise+0.24*rng.uniform(-1,1)
-  env=min(1,t*55,(duration-t)*10)
-  val=math.sin(phase)+0.23*math.sin(phase*2)
-  if name.startswith("Screamer"):
-   val=math.tanh(val+0.55*math.sin(phase*3.92)+noise*3)*(0.8+0.2*math.sin(65*t))
-   env*=0.2+0.8*u if name.endswith("Charge") else 1-u**2
-  if name=="DropPod":val=0.35*val+noise*(1+4*math.exp(-((u-.7)/.1)**2))
-  frames.append(int(19000*env*max(-1,min(1,val))))
- with wave.open(str(path),"wb") as w:
-  w.setparams((1,2,rate,0,"NONE","NONE")); w.writeframes(frames.tobytes())
+from assets import models
+sys.path.insert(0,str(ROOT/"tools"))
+import sounds as sound_tool, scenes as scene_tool
 def put(path,text):
  path.parent.mkdir(parents=True,exist_ok=True)
  path.write_text(text,encoding="utf8")
@@ -36,12 +28,12 @@ def archive(dest,path):
   for f in path.rglob("*"):
    if f.is_file() or not any(f.iterdir()):z.write(f,f.relative_to(path))
  with zipfile.ZipFile(dest) as z:assert z.testzip() is None
-for v in [42,41]:
- root=Path("release")/str(v)
+for v in [42]:
+ root=Path("packed")/str(v)
  mod=root/"DeadQuota"
  base=mod/"42" if v==42 else mod
  if v==42:(mod/"common").mkdir(parents=True,exist_ok=True)
- put(base/"mod.info",f"name=DeadQuota 0.2.0 B{v}\nid=DeadQuota\ndescription=Cooperative extraction, quotas and night raids. MP test build.\n")
+ put(base/"mod.info",f"name=DeadQuota {VERSION} B{v}\nid=DeadQuota\ndescription=Cooperative extraction, quotas and night raids. MP test build.\n")
  media=base/"media"
  shutil.copytree("textures",media/"textures",dirs_exist_ok=True)
  if v==42:
@@ -50,6 +42,31 @@ for v in [42,41]:
  shutil.copytree("src",media/"lua",dirs_exist_ok=True)
  if v==42:
   ui={}
+  roles=[
+   ("medic","Био-медик","doctor2","Lightfoot=3;Sprinting=3","","Образцы хранятся 6 ч. Стерильные повязки, устойчивость к спорам и стимуляторам."),
+   ("engineer","Сапёр-инженер","hammer2","Electricity=5;Woodwork=5","","Тихое вскрытие, быстрые баррикады, термит без сбоев за 120 с."),
+   ("driver","Механик-водитель","mechanic","Mechanics=5;MetalWelding=4","burglar","Запуск без ключа, экономный ремонт, устойчивость к биомассе."),
+   ("scout","Разведчик","veteran2","Aiming=5;Reloading=4;Sneak=4","nightvision","Ночное зрение, точный поиск, меньше паники в одиночку.")]
+  prof="module Base\n{\n"
+  regs=""
+  for key,title,icon,skills,trait,desc in roles:
+   regs+=f'CharacterProfession.register("deadquota:{key}")\n'
+   ui["UI_prof_dq"+key]="DQ / "+title
+   ui["UI_profdesc_dq"+key]=desc
+   extra=f"GrantedTraits = base:{trait}," if trait else ""
+   prof+=f"""    character_profession_definition deadquota:{key}
+    {{
+        CharacterProfession = deadquota:{key},
+        Cost = 0,
+        UIName = UI_prof_dq{key},
+        UIDescription = UI_profdesc_dq{key},
+        IconPathName = profession_{icon},
+        XPBoosts = Strength=1;Fitness=1;Nimble=2;{skills},
+        {extra}
+    }}
+"""
+  put(media/"registries.lua",regs)
+  put(media/"scripts/DQ_Professions.txt",prof+"}\n")
   def locstring(m):
    val=m[1]
    if val.isascii():return m[0]
@@ -63,10 +80,23 @@ for v in [42,41]:
   for lang in ("RU","EN"):
    put(media/"lua/shared/Translate"/lang/"UI.json",json.dumps(ui,ensure_ascii=False,indent=2))
  sc=media/"scripts"
+ CUSTOM={"BioSample":0.075,"BlackBox":0.09}   # real FBX world/hand models (assets/models); scale = vanilla-calibrated, see tools/blender/glb_to_pz.py
  txt="module DeadQuota\n{\n"
+ for k,scale in CUSTOM.items():
+  for kind,attach in (("Hand","        attachment Bip01_Prop1\n        {\n            offset = 0.0 0.0 0.0,\n            rotate = 0.0 0.0 0.0,\n        }\n"),("World","")):
+   txt+=f"    model DQ_{k}_{kind}\n    {{\n        mesh = WorldItems/DQ_{k},\n        texture = WorldItems/DQ_{k},\n        scale = {scale},\n{attach}    }}\n"
+ # Field GPS: stand-in vanilla models (tactical walkie-talkie in hand, pager on the ground) until a custom sprite/model exists
+ txt+="    model DQ_FieldGPS_Hand\n    {\n        mesh = weapons/1handed/WalkieTalkie,\n        texture = weapons/1handed/WalkieTalkie_Tactical,\n    }\n"
+ txt+="    model DQ_FieldGPS_World\n    {\n        mesh = WorldItems/Pager,\n        scale = 0.075,\n    }\n"
  for k,(ru,en,icon) in items.items():
   mode="ItemType = base:normal," if v==42 else "Type = Normal,\n        DisplayName = "+en+","
-  txt+=f"    item {k}\n    {{\n        {mode}\n        Icon = DQ{k},\n        Weight = 0.3,\n    }}\n"
+  weight=20 if k=="ThermiteRig" else 0.45 if k=="FieldGPS" else 0.3
+  if k=="FieldGPS": models_txt="StaticModel = DQ_FieldGPS_Hand,\n        WorldStaticModel = DQ_FieldGPS_World,"
+  elif k in CUSTOM: models_txt=f"StaticModel = DQ_{k}_Hand,\n        WorldStaticModel = DQ_{k}_World,"
+  else: models_txt=f"StaticModel = DQ{k},\n        WorldStaticModel = DQ{k},"
+  txt+=f"    item {k}\n    {{\n        {mode}\n        Icon = DQ_{k},\n        Weight = {weight},\n        {models_txt}\n    }}\n"
+ # hidden cosmetic worn by Screamer zombies (clothing item DQ_ScreamerBack, bone-attached static model)
+ txt+="    item ScreamerBack\n    {\n        DisplayCategory = MaleBody,\n        ItemType = base:clothing,\n        BodyLocation = base:zeddmg,\n        ClothingItem = DQ_ScreamerBack,\n        WorldRender = false,\n        hidden = true,\n    }\n"
  put(sc/"DeadQuota_Items.txt",txt+"}\n")
  for idx,lang in enumerate(("RU","EN")):
   loc=media/"lua"/"shared"/"Translate"/lang
@@ -75,29 +105,75 @@ for v in [42,41]:
    tr="ItemName_"+lang+" = {\n"+"".join('    ItemName_DeadQuota.'+k+' = "'+a[idx]+'",\n' for k,a in items.items())+"}\n"
    loc.mkdir(parents=True,exist_ok=True)
    (loc/("ItemName_"+lang+".txt")).write_text(tr,encoding="cp1251")
- (media/"sound").mkdir(exist_ok=True)
- txt="module Base\n{\n"
- for name,duration in sounds.items():
-  audio(media/"sound"/("DQ_"+name+".wav"),name,duration)
-  txt+=f"    sound DQ_{name}\n    {{\n        category = DeadQuota,\n        clip\n        {{\n            file = media/sound/DQ_{name}.wav,\n            distanceMax = 85,\n        }}\n    }}\n"
- put(sc/"DeadQuota_Sounds.txt",txt+"}\n")
+ # --- sounds: real OGG set, scripts + lists generated from assets/sound (tools/sounds.py, tune values in tools/sound_tune.json)
+ (media/"sound").mkdir(parents=True,exist_ok=True)
+ for f in Path("assets/sound").glob("*.ogg"):shutil.copy2(f,media/"sound"/f.name)
+ stxt,slua=sound_tool.render(Path("assets/sound"))
+ put(sc/"DeadQuota_Sounds.txt",stxt)
+ put(media/"lua/shared/DQ_SoundList.lua",slua)
+ scenes_lua=scene_tool.render()[0]
+ put(media/"lua/shared/DQ_Scenes.lua",scenes_lua)
+ known=set(re.findall(r'name="([^"]+)"',slua))
+ missing=sorted({m for m in re.findall(r's="([^"]+)",m=',scenes_lua) if m not in known})
+ assert not missing,"scenes reference unknown sounds: "+", ".join(missing)
+ offs=json.loads(Path("assets/sprite_offsets.json").read_text())
+ put(media/"lua/client/DQ_SpriteOffsets.lua","-- GENERATED by build.py: oversized loose tiles need a texture offset so their anchor stays on the tile\nif isServer() then return end\nlocal O={\n"+"".join(f'    ["media/textures/{n}.png"]={{{o[0]},{o[1]}}},\n' for n,o in offs.items())+"""}
+local function apply()
+    for name,o in pairs(O) do
+        local ok,err=pcall(function() local t=Texture.getSharedTexture(name) if t then t:setOffsetX(o[1]) t:setOffsetY(o[2]) end end)
+        if not ok then print('[DeadQuota] sprite offset failed: '..name..' '..tostring(err)) end
+    end
+end
+Events.OnGameStart.Add(apply)
+Events.OnConnected.Add(apply)
+""")
+ # --- 3D models: FBX world items and the static clothing mesh
+ shutil.copytree("assets/models",media/"models_X",dirs_exist_ok=True)
+ models(media,{k:x for k,x in items.items() if k not in CUSTOM and k!="FieldGPS"})
+ BACK_GUID=str(uuid.uuid5(uuid.NAMESPACE_URL,"DeadQuota/ScreamerBack"))
+ put(media/"clothing/clothingItems/DQ_ScreamerBack.xml",f"""<?xml version="1.0" encoding="utf-8"?>
+<clothingItem>
+	<m_MaleModel>media\\models_X\\Static\\Clothes\\DQ_ScreamerBack.X</m_MaleModel>
+	<m_FemaleModel>media\\models_X\\Static\\Clothes\\DQ_ScreamerBack.X</m_FemaleModel>
+	<m_GUID>{BACK_GUID}</m_GUID>
+	<m_Static>true</m_Static>
+	<m_AllowRandomHue>false</m_AllowRandomHue>
+	<m_AllowRandomTint>false</m_AllowRandomTint>
+	<m_AttachBone>Bip01_Spine1</m_AttachBone>
+	<m_MasksFolder>none</m_MasksFolder>
+	<textureChoices>DQ_ScreamerBack</textureChoices>
+</clothingItem>
+""")
+ put(media/"fileGuidTable.xml",f'''<?xml version="1.0" encoding="utf-8"?>
+<fileGuidTable>
+	<files>
+		<path>media/clothing/clothingItems/DQ_ScreamerBack.xml</path>
+		<guid>{BACK_GUID}</guid>
+	</files>
+</fileGuidTable>
+''')
  xml='<?xml version="1.0" encoding="utf-8"?>\n<outfitManager>\n'
  for gender in ("Male","Female"):
   xml+=f"""    <m_{gender}Outfits>
         <m_Name>DQ_Screamer</m_Name>
         <m_Guid>{uuid.uuid5(uuid.NAMESPACE_URL,'DeadQuota/'+gender)}</m_Guid>
-        <m_Top>true</m_Top>
-        <m_Pants>true</m_Pants>
+        <m_items><itemGUID>d3481027-59dc-42ac-9e66-8cc2ba1f66a4</itemGUID></m_items>
+        <m_items><itemGUID>be04f125-2d16-40dd-89a3-9626dcf0d28c</itemGUID></m_items>
+        <m_items><itemGUID>{BACK_GUID}</itemGUID></m_items>
+        <m_Top>false</m_Top>
+        <m_Pants>false</m_Pants>
     </m_{gender}Outfits>
 """
  put(media/"clothing"/"clothing.xml",xml+"</outfitManager>\n")
  archive(out/f"DeadQuota-B{v}.zip",root)
- print("B",v,"Lua",len(list(media.rglob("*.lua"))),"WAV",len(list(media.rglob("*.wav"))))
-shutil.copy("Collect-DeadQuota.ps1",out)
+ print("B",v,"Lua",len(list(media.rglob("*.lua"))),"OGG",len(list(media.rglob("*.ogg"))))
+shutil.copy("Collect-DeadQuota.ps1",out/"Collect-DeadQuota.ps1")
 test=Path("suite")
 shutil.copytree("textures",test/"textures",dirs_exist_ok=True)
 shutil.copytree("src",test/"src",dirs_exist_ok=True)
-for path in [Path("test.lua"),Path("test.py"),Path("build.py"),Path("Collect-DeadQuota.ps1"),*Path(".").glob("stage*.lua")]:shutil.copy(path,test)
+shutil.copytree("tools",test/"tools",dirs_exist_ok=True)
+shutil.copytree("assets",test/"assets",dirs_exist_ok=True)
+for path in [Path("assets.py"),Path("test.lua"),Path("test.py"),Path("build.py"),Path("Collect-DeadQuota.ps1"),*Path(".").glob("stage*.lua")]:shutil.copy(path,test)
 put(test/"README.txt","Python 3 + lupa 2.9. Run python test.py in this directory. Run python build.py for ZIP files in ../outputs. Mock environment only.")
-archive(out/"DeadQuota-tests.zip",test)
+archive(out/"DeadQuota-source.zip",test)
 

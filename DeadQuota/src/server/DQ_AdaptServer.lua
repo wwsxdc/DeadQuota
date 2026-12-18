@@ -1,203 +1,137 @@
 if not isServer() then return end
 require "DQ_ScreamerServer"
 local D=DQ
-local keys={"vehicle","fire","firearm","camp"}
-local labels={vehicle="Панцирь",fire="Влажный",firearm="Охота",camp="Осада"}
-local limits={vehicle=40,fire=50,firearm=60,camp=2}
-
-function D.adapt()
-    local a=ModData.getOrCreate("DeadQuota_Adapt")
-    if not a.scores then
-        a.scores={vehicle=0,fire=0,firearm=0,camp=0}
-        a.activeMutations={}
-        a.lastBroadcastCycle=0
-    end
-    return a
-end
-
-local function enabled(k) return D.adapt().activeMutations[k] end
-
-function D.scan(s)
-    local a=D.adapt()
-    local options={}
-    local log=""
-    for _,k in ipairs(keys) do
-        local v=a.scores[k]
-        log=log..k.."="..v.." "
-        if v>limits[k] or (k=="camp" and v==2) then table.insert(options,k) end
-        a.scores[k]=v/2
-    end
-    table.sort(options,function(x,y)
-        local diff=a.scores[x]/limits[x]-a.scores[y]/limits[y]
-        if diff==0 then return x<y end
-        return diff>0
-    end)
-    a.activeMutations={}
-    local names={}
-    for j=1,math.min(2,#options) do
-        local k=options[j]
-        a.activeMutations[k]=true
-        table.insert(names,labels[k])
-    end
-    s.mutations=#names==0 and "нет" or table.concat(names,", ")
-    a.lastBroadcastCycle=s.cycle
-    s.scanPending=false
-    D.log("scan",log.."active="..table.concat(options,",",1,math.min(2,#options)))
-    D.alert("Биоскан / "..s.mutations,nil,nil,"scan")
-    D.sync()
-end
-
+require "pz_adapter/DQ_Executor"
+-- Virus adaptation. The scoring, thresholds and decisions live in sim_core (shared/sim_core/adapt.lua); this file only
+-- reads the world (kills, hits, vehicles) and applies effects to zombies.
+local function adapt() D.backend() return D.Backend.getState().adapt end
+D.adapt=adapt
+function D.levels() D.backend() return D.Backend.query("levels") end
+function D.scan(s) D.emit("AdaptScan",{now_h=D.now(),force=true}) end
+function D.weaken() D.emit("Weaken",{}) end
+local hits={}
 local function live()
     local s=D.state()
-    return s.fob.initialized and not s.won
+    return s.fob.initialized and not s.failed and not s.won
 end
-
-local function loud(p,w)
-    if not w or not instanceof(w,"HandWeapon") or not w:isRanged() or w:getSoundRadius()<=0 then return false end
-    local m=p:getInventory()
-    return not m:containsTypeRecurse("DeadQuota.Suppressor")
+local function gun(p,w)
+    return w and instanceof(w,"HandWeapon") and w:isRanged() and w:getSoundRadius()>0 and not p:getInventory():containsTypeRecurse("DeadQuota.Suppressor")
 end
-
-Events.OnWeaponHitCharacter.Add(D.guard("DQ_AdaptServer.OnWeaponHitCharacter",function(p,z,w)
+local function shot(p)
+    local pos=D.pos(p)
+    D.emit("WeaponShot",{pid=p:getOnlineID(),x=pos.x,y=pos.y,z=pos.z,t_s=D.sec(),loud=true})
+end
+Events.OnPlayerAttackFinished.Add(D.guard("gun",function(p,w)
+    if live() and gun(p,w) then shot(p) end
+end))
+Events.OnWeaponHitCharacter.Add(D.guard("hit",function(p,z,w)
     if live() and instanceof(z,"IsoZombie") and instanceof(p,"IsoPlayer") then
-        z:getModData().dqLastHit=loud(p,w) and "firearm" or nil
+        local loud=gun(p,w)
+        if loud then shot(p) end
+        hits[z:getOnlineID()]={at=D.sec(),type=loud and "firearm" or (w and not w:isRanged() and "melee" or nil)}
     end
 end))
-
-local function vehicle(z)
-    if not z:isKnockedDown() then return end
+local function mask(p)
+    local worn=p:getWornItems()
+    for j=0,worn:size()-1 do
+        if string.find(string.lower(worn:getItemByIndex(j):getFullType()),"gasmask",1,true) then return true end
+    end
+end
+local contact={}
+local function impact(z)
+    local id=z:getOnlineID()
+    if not z:isKnockedDown() or (contact[id] or 0)>D.sec() then return false end
     local v=z:getNearVehicle()
-    if v and math.abs(v:getCurrentSpeedKmHour())>10 and D.near(v,D.pos(z),4) then return v end
+    if not v or math.abs(v:getCurrentSpeedKmHour())<=15 or not D.near(v,D.pos(z),4) then return false end
+    contact[id]=D.sec()+5
+    D.emit("VehicleImpact",{phase=D.state().phase,driver=D.role(v:getDriver())=="driver",engine=v:isEngineRunning() and true or false,vid=v:getId(),now_s=D.sec()})
+    return true
 end
-
-local function damage(v,part)
-    local p=v:getPartById(part)
-    if not p then return end
-    p:setCondition(math.max(0,p:getCondition()-ZombRand(15,26)))
-    v:transmitPartCondition(p)
-end
-local tires={"TireFrontLeft","TireFrontRight","TireRearLeft","TireRearRight"}
-
-local function collision(md,v)
-    if md.dqArmor and v and not md.dqHit then
-        md.dqHit=true
-        damage(v,"EngineDoor")
-        damage(v,tires[ZombRand(4)+1])
-        D.log("armor.hit","vehicle")
-    end
-end
-
-Events.OnZombieDead.Add(D.guard("DQ_AdaptServer.OnZombieDead",function(z)
+Events.OnZombieDead.Add(D.guard("kill",function(z)
     if not live() then return end
-    local a=D.adapt().scores
-    local md=z:getModData()
-    if z:isOnFire() then a.fire=a.fire+1 end
-    if md.dqLastHit=="firearm" then a.firearm=a.firearm+1 end
-    local v=vehicle(z)
-    if v then a.vehicle=a.vehicle+1.5 collision(md,v) end
+    local id=z:getOnlineID() local hit=hits[id] hits[id]=nil
+    if impact(z) or (contact[id] or 0)>D.sec() then return end
+    local attacker=z:getAttackedBy()
+    local branch
+    if z:isOnFire() then branch="fire"
+    elseif hit and hit.at>D.sec()-6 then branch=hit.type
+    elseif attacker and instanceof(attacker,"IsoPlayer") then
+        local w=attacker:getPrimaryHandItem()
+        if gun(attacker,w) then branch="firearm" shot(attacker)
+        elseif D.near(attacker,D.pos(z),3) then branch="melee" end
+    end
+    if branch then
+        local near
+        if branch=="melee" then
+            near={}
+            D.players(function(p)
+                if D.near(p,D.pos(z),3) then
+                    local b=D.pos(p)
+                    near[#near+1]={pid=p:getOnlineID(),x=b.x,y=b.y,z=b.z,mask=mask(p) and true or false,medic=D.role(p)=="medic"}
+                end
+            end)
+        end
+        D.emit("ZombieKill",{branch=branch,phase=D.state().phase,near=near})
+    end
 end))
-
-local function init(z,md,currentCycle)
-    if md.dqCycle==currentCycle then return end
-    md.dqCycle=currentCycle
-    md.dqArmor=enabled("vehicle") and ZombRand(100)<15
-    md.dqWet=enabled("fire") and ZombRand(100)<35
-    md.dqHit=false
-    md.dqBurn=nil
-    if md.dqArmor then z:setHealth(3) end
-end
-local burning={}
-local siege={}
-
+local fast={} local fire={} local lastSpeed=0
 local function updateMutation(z)
     local s=D.state()
-    if not s.fob.initialized or s.won or s.scanPending then return end
-    local md=z:getModData()
-    init(z,md,s.cycle)
-    if md.dqWet and not md.dqBurn and z:isOnFire() then
-        md.dqBurn=true burning[z]=D.sec()+2
+    if not s.fob.initialized or s.failed or s.won then return end
+    local id=z:getOnlineID()
+    if id<0 or z:isDead() or z:isCrawling() or D.screamers[id] then return end
+    impact(z)
+    local t=D.sec() local a=D.pos(z)
+    local B=D.backend()
+    local fr=B.query("frenzy_at",{pos=a,t=t})
+    local lv=D.levels().fire
+    if lv>0 and z:isOnFire() then
+        if not fire[id] then fire[id]=t+D.Backend.query("fire_run_s") end
+    else fire[id]=nil end
+    local run=fr or (fire[id] or 0)>t or D.runner(id,s)
+    if run and not fast[id] then
+        fast[id]={z=z,speed=z:getSpeedType()} z:doZombieSpeed(1)
+    elseif not run and fast[id] then
+        if fast[id].z==z then z:doZombieSpeed(fast[id].speed) end
+        fast[id]=nil
     end
-    if md.dqArmor and not md.dqHit then collision(md,vehicle(z)) end
 end
-D.updateMutation=D.guard("DQ_AdaptServer.OnZombieUpdate",updateMutation)
-Events.OnZombieUpdate.Add(D.updateMutation)
-local lureAfter=0
-
-Events.OnPlayerAttackFinished.Add(D.guard("DQ_AdaptServer.OnPlayerAttackFinished",function(p,w)
-    if not live() or not enabled("firearm") or not loud(p,w) then return end
-    local a=D.pos(p)
-    addSound(p,a.x,a.y,a.z,math.floor(w:getSoundRadius()*1.6),100)
-    if D.sec()>=lureAfter then
-        lureAfter=D.sec()+180
-        D.lure(a,ZombRand(4,7))
-        D.log("firearm.lure",p:getOnlineID())
-    end
-end))
-
-local function attack(s)
-    D.refresh()
-    local count=0
-    for j=1,ZombRand(6,9) do
-        if getCell():getZombieList():size()>=90 then D.lure(s.fob,8) break end
-        for attempt=1,8 do
-            local pos=D.point(s.fob,44,46)
-            local z=D.spawn(pos,s.fob,false)
-            if z then
-                z:pathToLocation(s.fob.x,s.fob.y,0)
-                siege[z]=D.sec()
-                count=count+1
-                break
-            end
-        end
-    end
-    D.log("siege",count)
-end
-
 function D.adaptTick(s,t)
-    if s.camped then
-        local any=false
-        D.players(function(p)
-            any=true
-            if not D.near(p,s.fob,40) then s.camped=false end
-        end)
-        if not any then s.camped=false end
+    for v,stop in pairs(D.stalls) do
+        if t>=stop then D.stalls[v]=nil elseif v:isEngineRunning() then v:shutOff() end
     end
-    for z,endTime in pairs(burning) do
-        if t>=endTime then
-            burning[z]=nil z:getModData().dqBurn=nil
-            if z:getSquare() and not z:isDead() and z:isOnFire() and enabled("fire") then z:StopBurning() end
-        end
-    end
-    for z,when in pairs(siege) do
-        if z:isDead() or not z:getSquare() or not D.night(D.hour()) then siege[z]=nil
-        elseif t>=when then
-            siege[z]=t+2
-            local o=z:getThumpTarget()
-            if o and instanceof(o,"IsoThumpable") and D.near(z,D.pos(o),2) then
-                o:setHealth(math.max(1,o:getHealth()-5))
+    if t<lastSpeed then return end
+    lastSpeed=t+1
+    for id,e in pairs(fast) do
+        local z=e.z
+        if not z:getSquare() or z:isDead() or z:getOnlineID()~=id then fast[id]=nil fire[id]=nil
+        else
+            D.updateMutation(z)
+            if D.Backend.query("frenzy_at",{pos=D.pos(z),t=t}) then
+                local o=z:getThumpTarget()
+                if o and instanceof(o,"IsoThumpable") then o:setHealth(math.max(1,o:getHealth()-5))
+                elseif o and instanceof(o,"IsoDoor") then o:setHealth(math.max(1,o:getHealth()-5))
+                elseif o and instanceof(o,"BaseVehicle") then
+                    local part=o:getPartById("EngineDoor")
+                    if part then part:setCondition(math.max(0,part:getCondition()-4)) o:transmitPartCondition(part) end
+                end
             end
         end
     end
 end
-
 function D.adaptStep(s,h)
-    if D.night(h) and not s.tracking then
-        s.tracking=true s.camped=h>=21 and h<21.05 s.attacked=false
-    end
-    if h>=23 and not s.attacked and enabled("camp") then s.attacked=true attack(s) end
-    if not D.night(h) and s.tracking then
-        if s.camped then local a=D.adapt().scores a.camp=a.camp+1 end
-        s.camped=false s.tracking=false
-    end
-    if s.scanPending and h>=6 and h<7 then D.scan(s) end
+    local a=adapt()
+    for id,v in pairs(hits) do if v.at<D.sec()-6 then hits[id]=nil end end
+    for id,v in pairs(contact) do if v<D.sec() then contact[id]=nil end end
+    D.players(function(p)
+        local m=D.roster(p,s)
+        if (m.dqClean or 0)<=D.now() and (p:getTotalBlood()>0.05 or p:getBodyDamage():getNumPartsBleeding()>0) then
+            if (m.dqBlood or 0)<=D.now() then D.emit("ZombieKill",{branch="blood",phase=s.phase}) m.dqBlood=D.now()+0.25 end
+            local r=({10,16,22})[a.lv.blood]
+            if r then local b=D.pos(p) addSound(p,b.x,b.y,b.z,r,100) end
+        end
+    end)
+    if D.now()>=a.scan then D.emit("AdaptScan",{now_h=D.now()}) end
 end
 
-Events.EveryHours.Add(D.guard("DQ_AdaptServer.EveryHours",function()
-    if live() and enabled("fire") and ZombRand(100)<8 then
-        local cm=getClimateManager()
-        if not cm:getWeatherPeriod():isRunning() then
-            cm:triggerCustomWeather(0.5,true)
-            D.log("weather","wet")
-        end
-    end
-end))
+D.updateMutation=D.prof.wrap("adapt.updateMutation",updateMutation)

@@ -27,6 +27,10 @@ function D.log(event,detail)
     local time="-"
     if D.now and getGameTime() then time=string.format("%.3f",D.now()) end
     local raw=table.concat({string.format("%.0f",getTimestampMs()),time,role,clean(D.session),tostring(seq),clean(event),clean(detail)},"|")
+    D.logBuf=D.logBuf or {}
+    D.logBuf[#D.logBuf+1]=string.format("%s %s %s",time,clean(event),clean(detail))
+    if #D.logBuf>300 then table.remove(D.logBuf,1) end
+    if D.echo then print("[DQ] "..role.." "..raw) end
     local ok=pcall(function()
         local w
         if getModStorage then w=getModStorage():appender(logFile) else w=getFileWriter(logFile,true,true) end
@@ -49,5 +53,5 @@ function D.guard(label,fn)
         end
     end
 end
-D.log("startup","0.2.0")
+D.log("startup","0.3.0")
 return D

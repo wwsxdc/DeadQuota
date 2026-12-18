@@ -18,7 +18,7 @@ function D.container(a,tag,terminal)
         if o:getModData().dqTag==tag then return o:getContainer() end
     end
     if not D.free(a) then return end
-    local o=IsoObject.new(q,terminal and "appliances_com_01_72" or "carpentry_01_16",tag)
+    local o=IsoObject.new(q,terminal and D.Config.sprites.terminal or D.Config.sprites.pod,tag)
     o:getModData().dqTag=tag
     local c
     if not terminal then
@@ -47,12 +47,14 @@ end
 function A.PlaceFOB(p,a,s)
     if s.fob.initialized or a.z~=0 or type(a.x)~="number" or type(a.y)~="number" then return end
     if not (D.dist(D.pos(p),a)<=3) or a.x~=math.floor(a.x) or a.y~=math.floor(a.y) then return end
+    if D.dist(a,D.Config.base)>18 then return D.alert("База только у северной заправки",p) end
     local pod={x=a.x+1,y=a.y,z=0}
     if not D.free(a) or not D.free(pod) then return D.alert("Нужны две свободные клетки на улице",p,nil,"space") end
     if not D.container(pod,"DQ_Pod") or not D.container(a,"DQ_Terminal",true) then return end
     D.log("place",p:getOnlineID())
-    s.fob={x=a.x,y=a.y,z=0,initialized=true}
-    s.pod=pod
+    local ops={D.P.set("fob",{x=a.x,y=a.y,z=0,initialized=true}),D.P.set("pod",pod)}
+    if not s.finish then ops[#ops+1]=D.P.set("finish",D.now()+240-D.hour()) end
+    D.patch(ops)
     D.start(s,1,D.now())
     D.sync()
 end
@@ -63,6 +65,7 @@ function A.SubmitContainer(p,a,s)
     local c=D.container(b,"DQ_Pod")
     if not c then return D.alert("Ящик недоступен",p,nil,"unavailable") end
     local total=0
+    local ops={}
     D.each(c:getItems(),function(i)
         local kind=i:getFullType()
         local v=D.Config.prices[kind]
@@ -72,21 +75,23 @@ function A.SubmitContainer(p,a,s)
             local expiry=s.samples[key]
             if not expiry then return end
             fresh=expiry>D.now()
-            v=fresh and 400 or 120
+            v=fresh and (s.values[key] or 400) or 120
         end
         if v and not (instanceof(i,"InventoryContainer") and i:getInventory():getItems():size()>0) then
             c:Remove(i)
             sendRemoveItemFromContainer(c,i)
-            if kind=="DeadQuota.BioSample" then s.samples[key]=nil end
+            if kind=="DeadQuota.BioSample" then
+                ops[#ops+1]=D.P.delk("samples",key) ops[#ops+1]=D.P.delk("values",key) ops[#ops+1]=D.P.delk("chilled",key)
+            end
             D.log("submit",kind.." value="..v.." id="..key)
             total=total+v
             if fresh and kind=="DeadQuota."..(s.requiredSpecial or "") then
-                s.deliveredSpecialCount=s.deliveredSpecialCount+1
+                ops[#ops+1]=D.P.add("deliveredSpecialCount",1)
             end
         end
     end)
-    s.quotaProgress=s.quotaProgress+total
-    s.credits=s.credits+total
+    ops[#ops+1]=D.P.add("quotaProgress",total) ops[#ops+1]=D.P.add("credits",total)
+    D.patch(ops)
     D.alert("Принято на "..total.." очк.",p,nil,"submitted="..total)
     D.sync()
 end
@@ -97,7 +102,9 @@ function A.BuySupply(p,a,s)
     if not shop or not D.near(p,s.fob,5) then return end
     if s.credits<shop.price then return D.alert("Недостаточно кредитов",p,nil,"insufficient") end
     if (id==8 and s.jammerActiveTonight) or (id==9 and s.radarUpgraded) then return end
-    if id==9 then s.radarUpgraded=true
+    if shop.upgrade then
+        if s[shop.upgrade] then return end
+        D.patch{D.P.set(shop.upgrade,true)}
     else
         local spot
         for j=1,80 do
@@ -114,24 +121,23 @@ function A.BuySupply(p,a,s)
             if not item then return D.alert("Не найден "..kind,p,nil,"missing="..kind) end
 
         end
-        s.serial=s.serial+1
-        spot.id=s.serial spot.kind=id spot.due=D.sec()+D.Config.flight
+        spot.id=s.serial+1 spot.kind=id spot.due=D.sec()+(s.fast and 8 or D.Config.flight)
         spot.landed=false spot.cursor=1
-        table.insert(s.drops,spot)
+        D.patch{D.P.add("serial",1),D.P.push("drops",spot)}
         D.log("dispatch",spot.id.." item="..id.." x="..spot.x.." y="..spot.y)
         D.alert("Груз в пути. Следуйте указателю",nil,nil,"dispatch")
     end
-    s.credits=s.credits-shop.price
+    D.patch{D.P.add("credits",-shop.price)}
     D.log("purchase","item="..id.." cost="..shop.price)
     D.sync()
 end
 
 function D.deliveryStep(s,t)
-    for _,c in ipairs(s.drops) do
+    for j,c in ipairs(s.drops) do
         if not c.landed and t>=c.due then
-            c.landed=true
+            D.patch{D.P.set("drops.#"..j..".landed",true)}
             D.log("land",c.id)
-            if c.kind==5 then addSound(nil,c.x,c.y,0,85,100) end
+            if c.kind==5 then D.markSound(c.x,c.y,0) addSound(nil,c.x,c.y,0,85,100) end
             D.sync()
             D.send(nil,"DropPodSpawned",{x=c.x,y=c.y,id=c.id})
         end
@@ -142,19 +148,21 @@ function A.Claim(p,a,s)
     for j,c in ipairs(s.drops) do
         if c.id==a.id and c.landed and D.near(p,c,3) then
             local items=D.Config.Shop[c.kind].items
-            while c.cursor<=#items do
-                local kind=items[c.cursor]
+            local cur=c.cursor                       -- local copy: State is only changed through patches
+            while cur<=#items do
+                local kind=items[cur]
                 local i
                 if instanceItem then i=instanceItem(kind) else i=InventoryItemFactory.CreateItem(kind) end
                 if not i then return end
                 if c.kind==8 then i:getModData().dqCharged=true end
                 local inv=p:getInventory()
                 if not inv:AddItem(i) then return D.alert("Освободите место для груза",p) end
-                c.cursor=c.cursor+1
+                cur=cur+1
+                D.patch{D.P.set("drops.#"..j..".cursor",cur)}
                 D.log("claim",c.id.." player="..p:getOnlineID().." "..kind.." id="..i:getID())
                 if sendAddItemToContainer then sendAddItemToContainer(inv,i) end
             end
-            table.remove(s.drops,j)
+            D.patch{D.P.removeAt("drops",j)}
             D.sync()
             D.alert(c.kind==8 and "Глушилка получена. Включите её на базе" or "Груз в инвентаре",p,nil,"claimed")
             return
@@ -171,7 +179,7 @@ function A.ActivateJammer(p,a,s)
         if i:getFullType()=="DeadQuota.Jammer" and i:getModData().dqCharged then
             i:getModData().dqCharged=false
             inv:Remove(i)
-            s.jammerActiveTonight=true
+            D.patch{D.P.set("jammerActiveTonight",true)}
             sendRemoveItemFromContainer(inv,i)
             D.log("jammer",p:getOnlineID())
             D.sync()
@@ -181,8 +189,18 @@ function A.ActivateJammer(p,a,s)
     D.alert("Нужна новая глушилка в основном инвентаре",p)
 end
 
-function A.Beacon(p,a,s)
-    if s.cycle==5 and D.met(s) and D.near(p,s.fob,5) then D.log("beacon",p:getOnlineID()) s.beacon=true D.sync() end
+function A.CloseCycleEarly(p,a,s)
+    if D.near(p,s.fob,5) and not s.beacon then D.close(s,true) end
+end
+function A.StartExtraction(p,a,s)
+    if D.near(p,s.fob,5) and not s.beacon and s.sites[1].burnt and s.sites[2].burnt then
+        D.log("beacon",p:getOnlineID()) D.patch{D.P.set("beacon",true)} D.sync()
+        D.alert("Удерживайте базу 420 секунд",nil,"DQ_Siren")
+    end
+end
+function A.BuyUpgrade(p,a,s)
+    local v=D.Config.Shop[a.itemId]
+    if v and v.upgrade then A.BuySupply(p,a,s) end
 end
 
 function A.UseSupply(p,a,s)
@@ -197,6 +215,7 @@ function A.UseSupply(p,a,s)
         body:setInfectionTime(-1)
         D.each(body:getBodyParts(),function(part) part:SetInfected(false) end)
     else
+        if D.role(p)~="medic" then D.patch{D.P.setk("crash",p:getUsername(),D.now()+0.5)} end
         local stats=p:getStats()
         if CharacterStat then stats:set(CharacterStat.ENDURANCE,1) else stats:setEndurance(1) end
     end

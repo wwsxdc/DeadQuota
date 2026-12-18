@@ -1,0 +1,82 @@
+{
+ "DQ_ScreamerRoar_1": {
+  "vol": 2.0,
+  "dmin": 6,
+  "dmax": 90
+ },
+ "DQ_ScreamerRoar_2": {
+  "vol": 2.0,
+  "dmin": 6,
+  "dmax": 90
+ },
+ "DQ_ScreamerRoar_3": {
+  "vol": 2.0,
+  "dmin": 6,
+  "dmax": 90
+ },
+ "DQ_ScreamerRoar": {
+  "vol": 2.0,
+  "dmin": 6,
+  "dmax": 90
+ },
+ "DQ_RadioSurge": {
+  "vol": 0.35,
+  "dmin": 0,
+  "dmax": 0
+ },
+ "DQ_Amb_DeadRadio": {
+  "vol": 0.22,
+  "dmin": 30,
+  "dmax": 130
+ },
+ "DQ_Tinnitus": {
+  "vol": 0.55,
+  "dmin": 0,
+  "dmax": 0
+ },
+ "DQ_ThermiteJam": {
+  "vol": 2.35,
+  "dmin": 4,
+  "dmax": 35
+ },
+ "DQ_Heartbeat": {
+  "vol": 0.5,
+  "dmin": 0,
+  "dmax": 0
+ },
+ "DQ_ApexDistant": {
+  "vol": 0.85,
+  "dmin": 10,
+  "dmax": 80
+ },
+ "DQ_CrateCutSilent": {
+  "vol": 2.0,
+  "dmin": 2,
+  "dmax": 15
+ },
+ "DQ_FOBSiren": {
+  "vol": 1.55,
+  "dmin": 8,
+  "dmax": 90
+ },
+ "DQ_Night_DreadWind": {
+  "vol": 0.2,
+  "dmin": 0,
+  "dmax": 0
+ },
+ "DQ_SampleBeep": {
+  "vol": 0.6,
+  "dmin": 2,
+  "dmax": 15
+ },
+ "DQ_ScreamerIdle_1": {
+  "vol": 0.65,
+  "dmin": 4,
+  "dmax": 40
+ },
+ "DQ_ScreamerIdle_3": {
+  "vol": 0.6,
+  "dmin": 4,
+  "dmax": 40
+ }
+}

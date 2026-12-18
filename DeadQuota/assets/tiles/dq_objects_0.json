@@ -1,0 +1,73 @@
+{
+  "sheet": "dq_objects_0.png",
+  "tile": [
+    128,
+    256
+  ],
+  "order": [
+    "dq_objects_0_0=dq_fob_terminal",
+    "dq_objects_0_1=dq_drop_pod",
+    "dq_objects_0_2=dq_thermite_rig",
+    "dq_objects_0_3=dq_night_crate",
+    "dq_objects_0_4=dq_biomass_patch"
+  ],
+  "tiles": {
+    "dq_fob_terminal": {
+      "sprite": "media/textures/dq_fob_terminal.png",
+      "size": [
+        128,
+        256
+      ]
+    },
+    "dq_drop_pod": {
+      "sprite": "media/textures/dq_drop_pod.png",
+      "size": [
+        128,
+        256
+      ]
+    },
+    "dq_thermite_rig": {
+      "sprite": "media/textures/dq_thermite_rig.png",
+      "size": [
+        128,
+        256
+      ]
+    },
+    "dq_night_crate": {
+      "sprite": "media/textures/dq_night_crate.png",
+      "size": [
+        128,
+        256
+      ]
+    },
+    "dq_outbreak_core": {
+      "sprite": "media/textures/dq_outbreak_core.png",
+      "size": [
+        236,
+        256
+      ],
+      "offset": [
+        -54,
+        0
+      ]
+    },
+    "dq_outbreak_core_burned": {
+      "sprite": "media/textures/dq_outbreak_core_burned.png",
+      "size": [
+        236,
+        256
+      ],
+      "offset": [
+        -54,
+        0
+      ]
+    },
+    "dq_biomass_patch": {
+      "sprite": "media/textures/dq_biomass_patch.png",
+      "size": [
+        128,
+        256
+      ]
+    }
+  }
+}

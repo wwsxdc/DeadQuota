@@ -1,4 +1,6 @@
 require "DQ_Utils"
+require "DQ_Prof"
+require "DQ_World"
 local D=DQ
 D.client={}
 D.handlers={}
@@ -32,15 +34,27 @@ function D.handlers.SyncState(a)
     if D.targets then D.targets(a) end
 end
 
+-- Old server-side sound names that now map to scenes (tools/scenes.py); "ignore" has no clip anymore.
+local SCENE_OF={DQ_Static="radio_surge",DQ_Ring="shock",DQ_NightSiren="night_start"}
+local IGNORE={DQ_Cough=true}
+function D.alertSound(name)
+    if not getPlayer() or not D.Audio.enabled or IGNORE[name] then return end
+    if SCENE_OF[name] and D.scn then D.scn.play(SCENE_OF[name]) return end
+    getPlayer():playSound(name)
+end
+
 function D.handlers.BroadcastAlert(a)
     D.log("alert",a.code or "notice")
     D.message=localized(a.text) D.untilTime=D.sec()+7
-    if a.sound and getPlayer() then getPlayer():playSound(a.sound) end
+    if a.code=="siren" and D.scn and D.client.ready and D.Audio.enabled then
+        D.scn.play("siren_pulse",{at={x=D.client.x,y=D.client.y,z=D.client.z}})   -- the FOB itself, not the listener
+    elseif a.sound then D.alertSound(a.sound) end
 end
 
 function D.handlers.DropPodSpawned(a)
 
-    D.handlers.BroadcastAlert({text="Груз на земле. Подойдите и нажмите ПКМ",sound="DQ_DropPod",code="drop"})
+    D.handlers.BroadcastAlert({text="Груз на земле. Подойдите и нажмите ПКМ",code="drop"})
+    if D.scn and D.Audio.enabled then D.scn.play("drop_pod",{at={x=a.x,y=a.y,z=a.z or 0}}) end
 end
 
 Events.OnServerCommand.Add(D.guard("DQ_NetClient.OnServerCommand",function(module,cmd,a)

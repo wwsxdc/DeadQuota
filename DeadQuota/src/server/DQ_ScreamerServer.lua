@@ -1,8 +1,10 @@
 if not isServer() then return end
 require "DQ_QuotaServer"
+require "pz_adapter/DQ_Executor"
 local D=DQ
 local active={}
 D.screamers=active
+local nextScream,warned=0,false      -- adapter-local spawn pacing (not State)
 local cache={}
 
 function D.refresh()
@@ -33,87 +35,116 @@ function D.spawn(a,target,special)
         D.log("cap","redirect")
         return
     end
-    if not D.free(a) then return end
+    if D.state().surge or not D.free(a) then return end
     local group=addZombiesInOutfit(a.x,a.y,a.z,1,special and "DQ_Screamer" or nil,50)
     if group and group:size()>0 then return group:get(0) end
 end
 
+-- test helper: a real, state-machine-driven screamer 16-29 tiles from the player (what spawnStep does near an outbreak at night)
+function D.debugScreamer(p)
+    local a=D.pos(p)
+    for j=1,20 do
+        local spot=D.point(a,16,29)
+        if D.free(spot) then
+            local z=D.spawn(spot,a,true)
+            if z and z:getOnlineID()>=0 then
+                local id=z:getOnlineID()
+                z:getInventory():AddItem("DeadQuota.ScreamerGland")
+                active[id]={z=z,state="idle"} D.zref[id]=z
+                z:doZombieSpeed(3)
+                D.log("screamer.debug",id)
+                return true
+            end
+        end
+    end
+end
+
 local function remove(id)
     if not active[id] then return end
+    local z=active[id].z
+    if z:getOnlineID()==id and not z:isDead() then z:setUseless(false) end
     active[id]=nil
+    D.zref[id]=nil
+    D.Backend.dispatch("ScreamerRemove",{id=id})
     D.log("screamer.remove",id)
     D.send(nil,"ScreamerRemove",{id=id})
 end
 
 function D.clearScream() for id in pairs(active) do remove(id) end end
+function D.screamerRemoved(id) if active[id] then remove(id) end end
 
 function D.spawnStep(s,h)
     D.refresh()
     if not D.night(h) then D.clearScream() return end
+    if s.surge then return end
     if s.jammerActiveTonight then
-        if not s.warned then D.log("screamer.blocked","jammer") s.warned=true end
+        if not warned then D.log("screamer.blocked","jammer") warned=true end
         return
     end
-    s.warned=false
-    local count=0
+    warned=false
     for id,e in pairs(active) do
         local close=false
-        D.players(function(p) if D.near(p,D.pos(e.z),80) then close=true end end)
-        if close then count=count+1 else remove(id) end
+        D.players(function(p) if D.near(p,D.pos(e.z),95) then close=true end end)
+        if not close then remove(id) end
     end
-    if count>=2 or (s.nextScream or 0)>D.now() then return end
-    local pool={}
-    D.players(function(p) if math.floor(p:getZ())==0 then table.insert(pool,p) end end)
-    if #pool==0 then return end
-    local a=D.pos(pool[ZombRand(#pool)+1])
+    if nextScream>D.now() then return end
+    local a
+    D.players(function(p)
+        if a or math.floor(p:getZ())~=0 then return end
+        local limit=0
+        for _,b in ipairs(s.sites) do
+            if not b.burnt and (D.near(p,b,65) or b.heat==3 or (s.phase>=3 and ZombRand(100)<8)) then
+                limit=math.max(limit,math.min(2,b.heat))
+            end
+        end
+        local count=0
+        for _,e in pairs(active) do if D.near(p,D.pos(e.z),110) then count=count+1 end end
+        if count<limit then a=D.pos(p) end
+    end)
+    if not a then return end
     for j=1,12 do
         local spot=D.point(a,16,29)
-        if D.free(spot) then
+        local count=0
+        for _,entry in pairs(active) do if D.dist(spot,D.pos(entry.z))<=160 then count=count+1 end end
+        if count<2 and D.free(spot) then
             local z=D.spawn(spot,a,true)
-            s.nextScream=D.now()+(z and 0.5 or 0.1)
+            nextScream=D.now()+(z and 0.5 or 0.1)
             if z and z:getOnlineID()>=0 then
                 local id=z:getOnlineID()
                 local gland=z:getInventory():AddItem("DeadQuota.ScreamerGland")
                 if not gland then D.log("error.gland",id) end
-                active[id]={z=z,state="idle"}
+                active[id]={z=z,state="idle"} D.zref[id]=z
                 D.log("screamer.spawn",id.." x="..spot.x.." y="..spot.y)
-                if z.pathToLocation then z:pathToLocation(a.x,a.y,0) end
+                z:doZombieSpeed(3)
             end
             return
         end
     end
 end
 
+-- one screamer: look at the world, ask sim_core what happens, apply the commands
 local function step(id,e,t)
     local z=e.z
     if z:isDead() or not z:getSquare() or z:getOnlineID()~=id then remove(id) return end
     local pos=D.pos(z)
     local down=z:isKnockedDown() or z:isOnFloor()
-    local prev=e.state
-    if e.state=="idle" and not down then
-        D.players(function(p)
-            if e.state=="idle" and D.near(p,pos,13.999) and z:CanSee(p) then
-                e.state="charging" e.untilTime=t+2.5 e.target=D.pos(p)
-            end
-        end)
-    elseif e.state=="charging" then
-        if down then e.state="idle"
-        elseif t>=e.untilTime then
-            e.state="scream"
-            addSound(z,pos.x,pos.y,pos.z,75,100)
-            D.lure(e.target,6,z)
-            e.untilTime=t+25
-        end
-    elseif e.state=="scream" then e.state="cooldown"
-    elseif e.state=="cooldown" and t>=e.untilTime then e.state="idle" end
-    if prev~=e.state then D.log("screamer."..e.state,id) end
-    pos.id=id pos.state=e.state
-    D.send(nil,"ScreamerUpdate",pos)
+    local needSight=e.state=="idle" and not down
+    local near14,near90={},{}
+    D.players(function(p)
+        local pp=D.pos(p)
+        local d=D.dist(pp,pos)
+        if d<=13.999 then near14[#near14+1]={pid=p:getOnlineID(),x=pp.x,y=pp.y,z=pp.z,sees=needSight and z:CanSee(p) and true or false} end
+        if d<=90 then near90[#near90+1]=p:getOnlineID() end
+    end)
+    D.zref[id]=z
+    D.emit("ScreamerStep",{id=id,dead=false,down=down,pos=pos,near14=near14,near90=near90,t=t})
+    if active[id] then e.state=D.Backend.query("scream_state",{id=id}) or e.state end
 end
 
+local pstep=D.prof.wrap("screamer.step",step)
 function D.screamStep(s,t)
     if not D.night(D.hour()) then D.clearScream() return end
-    for id,e in pairs(active) do step(id,e,t) end
+    for id,e in pairs(active) do pstep(id,e,t) end
 end
 D.actions.ScreamerDead=function(p,a)
     local e=active[a.id]

@@ -1,0 +1,214 @@
+{
+ "DQ_Amb_DeadRadio_1.ogg": {
+  "ch": 1,
+  "dur": 5.0
+ },
+ "DQ_Amb_DeadRadio_2.ogg": {
+  "ch": 1,
+  "dur": 5.0
+ },
+ "DQ_Amb_DeadRadio_3.ogg": {
+  "ch": 1,
+  "dur": 5.0
+ },
+ "DQ_Amb_TowerGroan_1.ogg": {
+  "ch": 1,
+  "dur": 7.0
+ },
+ "DQ_Amb_TowerGroan_2.ogg": {
+  "ch": 1,
+  "dur": 7.0
+ },
+ "DQ_Amb_UncannyCall.ogg": {
+  "ch": 1,
+  "dur": 8.0
+ },
+ "DQ_Amb_WetBreath.ogg": {
+  "ch": 1,
+  "dur": 5.0
+ },
+ "DQ_ApexDistant.ogg": {
+  "ch": 1,
+  "dur": 6.0
+ },
+ "DQ_BlightPop_1.ogg": {
+  "ch": 1,
+  "dur": 1.48
+ },
+ "DQ_BlightPop_2.ogg": {
+  "ch": 1,
+  "dur": 1.48
+ },
+ "DQ_BlightPop_3.ogg": {
+  "ch": 1,
+  "dur": 1.48
+ },
+ "DQ_CrateCutSilent.ogg": {
+  "ch": 1,
+  "dur": 2.0
+ },
+ "DQ_CratePryLoud.ogg": {
+  "ch": 1,
+  "dur": 2.48
+ },
+ "DQ_DropPod.ogg": {
+  "ch": 1,
+  "dur": 4.0
+ },
+ "DQ_FOBSiren.ogg": {
+  "ch": 1,
+  "dur": 5.0
+ },
+ "DQ_FlareHiss.ogg": {
+  "ch": 1,
+  "dur": 4.0
+ },
+ "DQ_Heartbeat.ogg": {
+  "ch": 2,
+  "dur": 6.0
+ },
+ "DQ_NightStart_1.ogg": {
+  "ch": 2,
+  "dur": 8.0
+ },
+ "DQ_NightStart_2.ogg": {
+  "ch": 2,
+  "dur": 8.0
+ },
+ "DQ_NightStart_3.ogg": {
+  "ch": 2,
+  "dur": 8.0
+ },
+ "DQ_NightStart_4.ogg": {
+  "ch": 2,
+  "dur": 8.0
+ },
+ "DQ_OutbreakCleared_1.ogg": {
+  "ch": 1,
+  "dur": 4.0
+ },
+ "DQ_OutbreakCleared_2.ogg": {
+  "ch": 1,
+  "dur": 4.0
+ },
+ "DQ_OutbreakCleared_3.ogg": {
+  "ch": 1,
+  "dur": 4.0
+ },
+ "DQ_OutbreakCleared_4.ogg": {
+  "ch": 1,
+  "dur": 4.0
+ },
+ "DQ_Outbreak_Pulse.ogg": {
+  "ch": 2,
+  "dur": 10.0
+ },
+ "DQ_PhantomRush_1.ogg": {
+  "ch": 1,
+  "dur": 5.0
+ },
+ "DQ_PhantomRush_2.ogg": {
+  "ch": 1,
+  "dur": 5.0
+ },
+ "DQ_RadioSurge.ogg": {
+  "ch": 2,
+  "dur": 4.0
+ },
+ "DQ_SampleBeep.ogg": {
+  "ch": 1,
+  "dur": 0.49
+ },
+ "DQ_SampleSpoiled.ogg": {
+  "ch": 1,
+  "dur": 2.0
+ },
+ "DQ_ScreamerCharge_1.ogg": {
+  "ch": 1,
+  "dur": 2.48
+ },
+ "DQ_ScreamerCharge_2.ogg": {
+  "ch": 1,
+  "dur": 2.48
+ },
+ "DQ_ScreamerCharge_3.ogg": {
+  "ch": 1,
+  "dur": 2.48
+ },
+ "DQ_ScreamerCharge_4.ogg": {
+  "ch": 1,
+  "dur": 2.48
+ },
+ "DQ_ScreamerIdle_1.ogg": {
+  "ch": 1,
+  "dur": 3.0
+ },
+ "DQ_ScreamerIdle_2.ogg": {
+  "ch": 1,
+  "dur": 3.0
+ },
+ "DQ_ScreamerIdle_3.ogg": {
+  "ch": 1,
+  "dur": 3.0
+ },
+ "DQ_ScreamerIdle_4.ogg": {
+  "ch": 1,
+  "dur": 3.0
+ },
+ "DQ_ScreamerRoar_1.ogg": {
+  "ch": 1,
+  "dur": 4.0
+ },
+ "DQ_ScreamerRoar_2.ogg": {
+  "ch": 1,
+  "dur": 4.0
+ },
+ "DQ_ScreamerRoar_3.ogg": {
+  "ch": 1,
+  "dur": 4.0
+ },
+ "DQ_ScreamerRoar_4.ogg": {
+  "ch": 1,
+  "dur": 4.0
+ },
+ "DQ_SterilizationStrike_1.ogg": {
+  "ch": 2,
+  "dur": 7.0
+ },
+ "DQ_SterilizationStrike_2.ogg": {
+  "ch": 2,
+  "dur": 7.0
+ },
+ "DQ_SterilizationStrike_3.ogg": {
+  "ch": 2,
+  "dur": 7.0
+ },
+ "DQ_TerminalClick_1.ogg": {
+  "ch": 2,
+  "dur": 0.49
+ },
+ "DQ_TerminalClick_2.ogg": {
+  "ch": 2,
+  "dur": 0.49
+ },
+ "DQ_TerminalClick_3.ogg": {
+  "ch": 2,
+  "dur": 0.49
+ },
+ "DQ_TerminalClick_4.ogg": {
+  "ch": 2,
+  "dur": 0.49
+ },
+ "DQ_ThermiteJam.ogg": {
+  "ch": 1,
+  "dur": 2.48
+ },
+ "DQ_ThermiteLoop.ogg": {
+  "ch": 1,
+  "dur": 8.0
+ },
+ "DQ_Tinnitus.ogg": {
+  "ch": 2,
+  "dur": 4.0
+ }
+}

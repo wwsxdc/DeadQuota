@@ -11,78 +11,98 @@ local function submit()
     if s.ready then send("SubmitContainer",{x=s.x+1,y=s.y,z=s.z}) end
 end
 
-local details={
-    "Канистра бензина","Коробка 9 мм","Бинт, игла, антибиотики и стимулятор",
-    "Отвёртка, скотч и ключ","Будильник. Шум при посадке","Фонарь и батарейка",
-    "Глушитель","После получения включите на базе","Точные координаты сразу","Снимает заражение"}
-local icons={"Crate","Crate","Stimulant","Crate","Crate","Crate","Suppressor","Jammer","BlackBox","Serum"}
+local pages={{11,12,13,14,1,15,4,5,6},{2,3,7,8,10,16,17,18,9}}
+local icons={[3]="Stimulant",[7]="Suppressor",[8]="Jammer",[9]="BlackBox",[10]="Serum",[12]="SilentCutter",[13]="HotwireKit",[16]="ThermiteRig",[17]="Chute",[18]="BioSample"}
+local details={"Три полные канистры","Коробка 9 мм","Бинт, игла, антибиотики и 3 стимулятора","Аккумулятор, ключ, отвёртка и 2 скотча","Будильник шумит при приземлении","Фонарь и батарейка","Гасит эффект переклички","После получения включите на базе","Координаты без погрешности","Снимает заражение","Батончик, шоколад, вода","Тихое вскрытие за 4 секунды","Одно применение за рулём","Лом и бита","Маска и два фильтра","20 кг / установите в центре очага","Постоянно / все следующие заказы","Разово +2 ч каждому свежему образцу"}
+local phases={"Чистое окно","Смена фронта","Кризис сектора","Стерилизация"}
 function Panel:createChildren()
     ISPanel.createChildren(self)
     local function button(x,y,w,h,title,fn)
         local b=ISButton:new(x,y,w,h,title,self,fn)
         b:initialise()
+        b:setSound("activate","DQ_TerminalClick")   -- replaces the vanilla UIActivateButton click
         b.backgroundColor={r=0.075,g=0.18,b=0.19,a=1}
         b.backgroundColorMouseOver={r=0.10,g=0.36,b=0.34,a=1}
         b.borderColor={r=0.23,g=0.53,b=0.49,a=0.65}
         self:addChild(b)
         return b
     end
-    button(724,12,34,28,"X",function() self:removeFromUIManager() D.panel=nil end)
-    button(20,257,310,32,"Сдать содержимое ящика",submit)
-    self.jam=button(20,343,310,30,"Включить глушилку до рассвета",function() send("ActivateJammer") end)
-    self.beacon=button(20,495,310,32,"Включить маяк",function() send("Beacon") end)
+    self.page=1
+    button(822,13,32,28,"X",function() self:removeFromUIManager() D.panel=nil end)
+    self.submit=button(20,196,160,32,"Сдать груз",submit)
+    self.early=button(188,196,204,32,"Закрыть досрочно",function() send("CloseCycleEarly") end)
+    self.jam=button(20,490,372,31,"Включить глушилку до рассвета",function() send("ActivateJammer") end)
+    self.beacon=button(20,529,372,31,"Включить маяк",function() send("StartExtraction") end)
+    self.tabs={}
+    for j,title in ipairs({"Снаряжение","Бой и улучшения"}) do
+        local k=j
+        self.tabs[k]=button(432+(k-1)*214,64,207,31,title,function() self.page=k end)
+    end
     self.shop={}
-    for i,v in ipairs(D.Config.Shop) do
-        local id=i
-        self.shop[i]=button(677,87+(i-1)*44,75,32,tostring(v.price),function() send("BuySupply",{itemId=id}) end)
+    for i=1,9 do
+        local ix=i
+        self.shop[i]=button(777,111+(i-1)*48,72,33,"",function()
+            local id=pages[self.page][ix]
+            send(D.Config.Shop[id].upgrade and "BuyUpgrade" or "BuySupply",{itemId=id})
+        end)
     end
 end
-
 function Panel:render()
     local s=D.client
     if not s.ready then return end
     local function row(x,y,str,c,font)
-        local r,g,b=0.85,0.92,0.92
-        if c==1 then r,g,b=0.39,0.91,0.78 elseif c==2 then r,g,b=1,0.79,0.38 elseif c==3 then r,g,b=0.62,0.73,0.77 end
+        local r,g,b=0.87,0.93,0.95
+        if c==1 then r,g,b=0.39,0.91,0.78 elseif c==2 then r,g,b=1,0.79,0.38 elseif c==3 then r,g,b=0.64,0.75,0.78 elseif c==4 then r,g,b=1,0.4,0.24 end
         self:drawText(str,x,y,r,g,b,1,font or UIFont.Small)
     end
-    self:drawRect(0,0,778,3,1,0.25,0.8,0.67)
-    self:drawRect(348,56,1,477,1,0.14,0.29,0.30)
-    row(20,13,"DEADQUOTA    /    FOB",1,UIFont.Medium)
-    row(245,16,"X "..s.x.."   Y "..s.y,3)
-    row(508,13,"Кредиты    "..s.credits,2,UIFont.Medium)
-    row(20,58,"ЦИКЛ   "..s.cycle.." / 5",1)
-    row(181,58,"Осталось "..math.max(0,math.ceil(s.cycleEndHour-D.now())).." ч",3)
-    row(20,86,"Квота    "..s.quotaProgress.." / "..s.quotaTarget,2,UIFont.Medium)
-    self:drawRect(20,118,310,7,1,0.14,0.22,0.24)
-    self:drawRect(20,118,310*math.min(1,s.quotaProgress/s.quotaTarget),7,1,0.3,0.83,0.68)
+    self:drawRect(0,0,872,3,1,0.25,0.8,0.67)
+    self:drawRect(413,58,1,506,1,0.14,0.29,0.30)
+    row(20,16,"САНИТАР    /    FOB",1,UIFont.Medium)
+    local left=math.max(0,math.ceil(s.finish-D.now()))
+    row(256,16,"До стерилизации   "..math.floor(left/24).." д  "..(left%24).." ч",s.phase>=3 and 4 or 2,UIFont.Medium)
+    row(634,16,"Кредиты   "..s.credits,1,UIFont.Medium)
+    row(20,65,"ЦИКЛ    "..s.cycle.." / 3     "..phases[s.phase],1)
+    row(297,65,s.cleared and "Закрыт" or math.max(0,math.ceil(s.cycleEndHour-D.now())).." ч",2)
+    row(20,89,"Квота    "..s.quotaProgress.." / "..s.quotaTarget,2,UIFont.Medium)
+    self:drawRect(20,119,372,6,1,0.14,0.22,0.24)
+    self:drawRect(20,119,372*math.min(1,s.quotaProgress/s.quotaTarget),6,1,0.3,0.83,0.68)
     row(20,137,"Спецгруз   "..(D.names[s.requiredSpecial] or "не требуется")..(s.requiredSpecial and "   "..s.deliveredSpecialCount.."/"..s.requiredSpecialCount or ""))
-    row(20,164,"Мутации   "..(s.activeMutations~="" and s.activeMutations or "нет"),3)
-    row(20,199,"СДАЧА ГРУЗА",1)
-    row(20,224,"Ящик рядом с FOB   X "..(s.x+1).."   Y "..s.y)
-    row(20,309,s.jammerActiveTonight and "Новые Крикуны заблокированы" or "Крикуны активны с 21:00 до 06:00",2)
-    self.jam:setEnable(not s.won and not s.jammerActiveTonight)
-    row(20,392,"НОЧНЫЕ ЦЕЛИ    /    "..s.nightCrates,1)
-    row(20,416,s.radarUpgraded and "Радар даёт точную позицию" or "Погрешность до 35 клеток по каждой оси",3)
-    row(20,437,"ПКМ / Навигация для выбора цели",3)
-    row(20,467,s.won and "Эвакуация завершена" or s.beacon and "Удерживайте базу   "..s.remaining.." с" or "Маяк доступен при сдаче квоты цикла 5",2)
-    self.beacon:setEnable(s.cycle==5 and not s.beacon and not s.won and s.quotaProgress>=s.quotaTarget)
-    row(368,58,"СНАБЖЕНИЕ    /    Сброс за 25 с    /    Радар сразу",1)
-    for i,b in ipairs(self.shop) do
-        local v=D.Config.Shop[i]
-        local y=83+(i-1)*44
-        local tex=D.icon(icons[i])
-        if tex then self:drawTextureScaled(tex,365,y+3,33,33,1,1,1,1) end
-        row(407,y,v.name)
-        row(407,y+18,details[i],3)
-        b:setEnable(not s.won and s.credits>=v.price and not (i==9 and s.radarUpgraded) and not (i==8 and s.jammerActiveTonight))
+    row(20,162,"Ящик   "..(s.x+1)..", "..s.y.."    /    Премия  +"..(D.Config.bases[s.cycle]/5),3)
+    local active=not s.locked and not s.won
+    self.submit:setEnable(active)
+    self.early:setEnable(active and not s.cleared and not s.beacon and s.quotaProgress>=s.quotaTarget and s.deliveredSpecialCount>=s.requiredSpecialCount)
+    row(20,245,"ОЧАГИ    /    Ночей с начала цикла  "..s.localNight.."    /    ПКМ",1)
+    for j,b in ipairs(D.Config.sites) do
+        row(20,248+j*23,j.."    "..b.x..", "..b.y.."     /     "..(s["burn"..j] and "Зачищен" or "Угроза "..s["heat"..j].." из 3"),s["burn"..j] and 1 or 2)
     end
+    row(20,332,"МУТАЦИИ    /    Сканирование каждые 6 ч",1)
+    for j,key in ipairs({"vehicle","melee","fire","firearm","blood"}) do
+        row(20+((j-1)%2)*196,358+math.floor((j-1)/2)*23,D.labels[key].."   "..(s[key] or 0),(s[key] or 0)>0 and 2 or 3)
+    end
+    row(20,438,s.locked and "НЕТ ОТКЛИКА. Терминал заблокирован" or s.fails>0 and "Аварийный маяк. Снабжение урезано" or s.jammerActiveTonight and "Глушилка включена" or "Крикуны активны с 21:00 до 06:00",s.fails>0 and 4 or 3)
+    row(20,462,s.won and "Эвакуация завершена" or s.beacon and "Удерживайте базу   "..s.remaining.." с" or "Для эвакуации выжгите оба очага",2)
+    self.jam:setEnable(active and not s.jammerActiveTonight)
+    self.beacon:setEnable(active and s.burn1 and s.burn2 and not s.beacon)
+    for j,b in ipairs(self.tabs) do b.backgroundColor.g=self.page==j and 0.39 or 0.16 end
+    for j,b in ipairs(self.shop) do
+        local id=pages[self.page][j]
+        local v=D.Config.Shop[id]
+        local y=106+(j-1)*48
+        local tex=D.icon(icons[id] or "Crate")
+        if tex then self:drawTextureScaled(tex,433,y+3,36,36,1,1,1,1) end
+        row(480,y,v.name,v.upgrade and 1 or 0)
+        row(480,y+19,details[id],3)
+        local installed=v.upgrade and s[v.upgrade]
+        b:setTitle(installed and "OK" or tostring(v.price))
+        b:setEnable(active and s.credits>=v.price and not installed and not (id==8 and s.jammerActiveTonight))
+    end
+    row(434,547,"Сброс за "..(s.fast and 8 or 25).." с    /    Улучшения действуют сразу",1)
 end
 
 function D.openTerminal()
     send("RequestSync")
     if D.panel then return end
-    local w=Panel:new(math.max(0,(getCore():getScreenWidth()-778)/2),math.max(0,(getCore():getScreenHeight()-550)/2),778,550)
+    local w=Panel:new(math.max(0,(getCore():getScreenWidth()-872)/2),math.max(0,(getCore():getScreenHeight()-580)/2),872,580)
     w.backgroundColor={r=0.03,g=0.07,b=0.07,a=0.97}
     w.moveWithMouse=true
     w:initialise()
@@ -114,6 +134,24 @@ Events.OnFillWorldObjectContextMenu.Add(D.guard("DQ_TerminalUI.OnFillWorldObject
         menu:addOption("Сдать груз",nil,submit)
     end
     if s.ready then
+        local v=p:getVehicle()
+        if v and v:getDriver()==p then
+            menu:addOption("Подключить зажигание",nil,function() send("Hotwire") end)
+            menu:addOption("Ремонт двигателя / скотч",nil,function() send("Patch") end)
+        end
+        if D.role(p)=="medic" then
+            D.each(getOnlinePlayers(),function(other)
+                if D.near(p,D.pos(other),3) then
+                    menu:addOption("Стерильная повязка / "..other:getUsername(),nil,function(_,id) send("Dress",{id=id}) end,other:getOnlineID())
+                end
+            end)
+        end
+        for j,b in ipairs(D.Config.sites) do
+            if D.near(p,b,6) and not s["burn"..j] then
+                if s.rig==j and s.jam then menu:addOption("Перезапустить термит / 5 с",nil,function() send("FixThermite") end)
+                elseif not s.rig then menu:addOption("Установить термит",nil,function(_,id) send("PlaceThermite",{id=id}) end,j) end
+            end
+        end
         local opt=menu:addOption("DeadQuota / Навигация",nil,nil)
         local sub=ISContextMenu:getNew(menu)
         menu:addSubMenu(opt,sub)

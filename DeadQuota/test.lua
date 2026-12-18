@@ -88,3 +88,4 @@ D=DQ s=D.state()
 
 
 
+function addZombiesInOutfit() attempts=(attempts or 0)+1 return list() end

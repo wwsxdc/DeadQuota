@@ -1,26 +1,45 @@
-require "DQ_NightServer"
-hour=21
-D.nightStep(s,hour)
-assert(#s.nightCrates>=2)
-local c=s.nightCrates[2]
-assert(D.dist(s.fob,c)>=150 and D.dist(s.fob,c)<=450)
-cmd(p,"OpenNightCrate",{crateId=c.id}) assert(not c.opened)
+s.credits=3500
+local old=s.credits
+cmd(p,"BuyUpgrade",{itemId=17}) cmd(p,"BuyUpgrade",{itemId=17})
+assert(s.fast and s.credits==old-250)
+cmd(p,"BuySupply",{itemId=16})
+local c=s.drops[1]
+assert(c.due==real+8)
+local count=#p.c.items
 p.x=c.x p.y=c.y
-cmd(p,"OpenNightCrate",{crateId=c.id}) cmd(p,"OpenNightCrate",{crateId=c.id})
-assert(#p.c.items==1)
-local i=p.c.items[1]
-assert(i.md.dqExpireHour==age+4)
-p.c:Remove(i) b.c:AddItem(i) age=age+3.75
-D.nightStep(s,1)
-assert(i.md.dqState=="critical")
-b.c:Remove(i) pod:AddItem(i) age=age+0.25
-i.md.dqExpireHour=age+77
-cmd(b,"SubmitContainer",s.pod)
-assert(s.quotaProgress==120 and s.deliveredSpecialCount==0)
-local fresh=pod:AddItem("DeadQuota.BioSample") s.samples[tostring(fresh.id)]=age+1
-cmd(b,"SubmitContainer",s.pod)
-assert(s.quotaProgress==520 and s.deliveredSpecialCount==1)
-function p:getName() return "" end
-D.nightStep(s,6)
-assert(#s.nightCrates==0)
-p.x=10 p.y=10
+cmd(p,"Claim",{id=c.id})
+assert(not c.landed and #p.c.items==count)
+real=real+8 D.deliveryStep(s,real)
+cmd(b,"Claim",{id=c.id}) assert(#s.drops==1)
+cmd(p,"Claim",{id=c.id}) cmd(p,"Claim",{id=c.id})
+assert(#p.c.items==count+1 and #s.drops==0)
+p.md={} D.join(p,s) assert(#p.c.items==count+1)
+local f=s.sites[1]
+p.x=f.x p.y=f.y
+cmd(p,"PlaceThermite",{id=1})
+assert(s.work==150)
+for j=1,75 do D.operation(s,j,1) end
+assert(s.jam)
+cmd(p,"FixThermite")
+for j=1,5 do D.operation(s,j,1) end
+assert(not s.jam)
+local value=s.credits
+for j=1,75 do D.operation(s,j,1) end
+assert(s.credits==value+500 and s.quotaProgress==500 and f.burnt and not s.rig)
+cmd(b,"StartExtraction") assert(not s.beacon)
+local original=D.role
+D.role=function() return "engineer" end
+p.c:AddItem("DeadQuota.ThermiteRig")
+p.x=s.sites[2].x p.y=s.sites[2].y
+cmd(p,"PlaceThermite",{id=2}) assert(s.work==120)
+for j=1,120 do D.operation(s,j,1) end
+assert(s.sites[2].burnt and not s.jam)
+D.role=original
+cmd(b,"StartExtraction")
+assert(s.beacon)
+for j=1,419 do real=real+1 run("OnTick") end
+assert(not s.won and s.hold==419)
+b.x=7800 real=real+1 run("OnTick") assert(s.hold==0)
+b.x=8164
+for j=1,420 do real=real+1 run("OnTick") end
+assert(s.won)

@@ -25,7 +25,7 @@ function D.each(list,fn)
     for i=list:size()-1,0,-1 do fn(list:get(i)) end
 end
 
-function D.target(c,n) return math.floor(D.Config.bases[c]*(1+0.45*(math.max(1,n)-1))) end
+function D.target(c,n) return require("sim_core/util").target(D.Config.bases,c,n) end
 
 function D.stage(t)
     if t<=0 then return "spoiled" elseif t<0.5 then return "critical" elseif t<=1 then return "warning" end
@@ -41,5 +41,9 @@ function D.sample(p,fn)
     scan(p:getInventory())
     local b=p:getClothingItem_Back()
     if b and instanceof(b,"InventoryContainer") then scan(b:getInventory()) end
+end
+D.labels={vehicle="Биомасса",fire="Агония",firearm="Перекличка",melee="Гнойный штамм",blood="Кровавый след"}
+function D.runner(id,s)
+    return require("sim_core/util").runner(id,D.night(D.hour()),s.phase,s.localNight,s.fails,D.now())
 end
 return D

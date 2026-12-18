@@ -8,7 +8,7 @@ $ErrorActionPreference = 'Stop'
 if ($Session -and $Session -notmatch '^[0-9.eE+-]+$') { throw 'Invalid session id' }
 $roots = @($LogRoot)
 if (!$LogRoot) {
- $roots = @('Zomboid/mod_storage/deadquota','Zomboid/Lua' | ForEach-Object {Join-Path $env:USERPROFILE $_} | Where-Object {Test-Path -LiteralPath $_})
+ $roots = @('Zomboid/mod_storage/deadquota','Zomboid/mod_storage/dqsanitar','Zomboid/Lua' | ForEach-Object {Join-Path $env:USERPROFILE $_} | Where-Object {Test-Path -LiteralPath $_})
 }
 if (!$roots.Count) { throw 'Log directory not found' }
 $logs = @(Get-ChildItem -LiteralPath $roots -File | Where-Object {
