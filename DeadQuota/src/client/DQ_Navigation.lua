@@ -13,6 +13,14 @@ function D.handlers.NightSignal(a)
     end
 end
 
+D.poiCleared=D.poiCleared or {}      -- point ids the server reported as cleared (POI_Cleared)
+D.handlers=D.handlers or {}
+D.handlers.POI_Cleared=function(a)
+    D.poiCleared[a.id]=true
+    if D.track==a.id then D.track=nil end
+    D.log("poi.cleared",tostring(a.id))
+    print("[DQ_POI] cleared "..tostring(a.id).." (removed from navigation, GPS and the recon tab)")
+end
 D.poiNames={"Маяк отряда","Военный конвой","Карантинный пост"}
 function D.targets(s)
     routes={} D.routes=routes
@@ -33,7 +41,9 @@ function D.targets(s)
     D.latest=prev
 
     for j=1,s.poiCount or 0 do
-        add({id=s["pid"..j],name=D.poiNames[s["pk"..j]],x=s["px"..j],y=s["py"..j],z=0,approx=true,poi=true})
+        if not D.poiCleared[s["pid"..j]] then
+            add({id=s["pid"..j],name=D.poiNames[s["pk"..j]],x=s["px"..j],y=s["py"..j],z=0,approx=true,poi=true})
+        end
     end
     local keep={}
     for j=1,s.nightCrates or 0 do

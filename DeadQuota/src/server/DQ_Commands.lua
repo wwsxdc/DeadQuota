@@ -23,7 +23,7 @@ Events.OnClientCommand.Add(D.guard("command",function(module,cmd,p,a)
     rate[key]=t
     D.log("request",key.." arg="..tostring(a.itemId or a.crateId or a.id or "-"))
     local s=D.state()
-    if cmd~="RequestSync" and cmd~="Mark" and string.sub(cmd,1,5)~="Debug" then
+    if cmd~="RequestSync" and cmd~="Mark" and cmd~="IntroShield" and string.sub(cmd,1,5)~="Debug" then
         if p:isDead() or s.won or (not s.fob.initialized and cmd~="PlaceFOB") then return end
         if s.fob.initialized then D.deadline(s,D.now()) end
         if s.failed or ((s.locked or s.surge) and (cmd=="BuySupply" or cmd=="BuyUpgrade" or cmd=="StartExtraction" or cmd=="CloseCycleEarly" or cmd=="SubmitContainer" or cmd=="ActivateJammer")) then return end

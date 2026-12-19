@@ -10,8 +10,8 @@ function D.fieldSync(a)
     local m=D.field()
     for id,n in pairs(m.used) do a["used"..id]=n end
     local points={}
-    for _,v in ipairs(m.pois or {}) do table.insert(points,v) end
-    if m.preview then table.insert(points,m.preview) end
+    for _,v in ipairs(m.pois or {}) do if not v.cleared then table.insert(points,v) end end
+    if m.preview and not m.preview.cleared then table.insert(points,m.preview) end
     for j,v in ipairs(points) do
         a["pk"..j]=v.kind
         a["px"..j]=math.floor(v.x/10)*10+5

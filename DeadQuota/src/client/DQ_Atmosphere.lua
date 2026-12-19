@@ -72,11 +72,34 @@ end
 -- ===== landing intro: black screen, static, two typed lines, far Apex =====
 local Intro=ISPanel:derive("DQIntro")
 local LINES={"СЕКТОР: РОЗВУД // ОКНО СТЕРИЛИЗАЦИИ: 10д 00ч","ОЧАГИ ЗАРАЖЕНИЯ: 2 // СВЯЗЬ ТОЛЬКО ЧЕРЕЗ FOB"}
+-- While the intro covers the screen the character is protected: god mode + ghost + invisible, set by the SERVER (multiplayer, command
+-- IntroShield, server/DQ_Intro.lua; it also clears zombies near the spawn and releases the flags by itself after 20 s). In single player
+-- the flags are set here and the game is paused. The flags are released when the intro ends, is skipped, the character dies or we disconnect.
+local shielded=false
+local function shield(on)
+    local p=getPlayer()
+    if on==shielded then return end
+    shielded=on
+    print("[DQ_INTRO] shield "..(on and "ON" or "OFF").." (client)")
+    if isClient() then D.request("IntroShield",{on=on})
+    elseif p then
+        pcall(function() p:setGodMod(on) p:setGhostMode(on) p:setInvisible(on) end)
+        pcall(function() setGameSpeed(on and 0 or 1) end)
+    end
+end
+local function closeIntro(why)
+    local w=A.introPanel
+    if w then pcall(function() w:removeFromUIManager() end) end
+    A.introPanel=nil
+    shield(false)
+    print("[DQ_INTRO] closed ("..tostring(why)..")")
+end
 function Intro:render()
     local t=D.sec()-self.t0
     local a=t<8 and 1 or math.max(0,1-(t-8)/2)
     self.backgroundColor.a=a
     self:bringToTop()   -- the vanilla survival guide opens on a new character and would hide us
+    local p=getPlayer()
     local y=getCore():getScreenHeight()/2-24
     for i,line in ipairs(LINES) do
         local from=2.8+(i-1)*3.4
@@ -85,8 +108,11 @@ function Intro:render()
             self:drawText(string.sub(line,1,n),getCore():getScreenWidth()/2-self:getWidth()/2+60,y+(i-1)*30,0.55,0.95,0.55,a,UIFont.Medium)
         end
     end
-    if t>10.5 then self:removeFromUIManager() A.introPanel=nil end
+    if t<8 then self:drawText("SPACE / ESC / CLICK - SKIP",getCore():getScreenWidth()-230,getCore():getScreenHeight()-34,0.35,0.6,0.35,0.7,UIFont.Small) end
+    if t>10.5 then closeIntro("done")
+    elseif t>20 or not p or p:isDead() then closeIntro("failsafe") end     -- never stays up (or keeps the shield) longer than 20 s
 end
+function Intro:onMouseDown() closeIntro("skipped (click)") return true end
 function A.intro()
     if A.introPanel then return end
     local w=Intro:new(0,0,getCore():getScreenWidth(),getCore():getScreenHeight())
@@ -94,8 +120,14 @@ function A.intro()
     w.t0=D.sec()
     w:initialise() w:addToUIManager() w:setAlwaysOnTop(true) w:setCapture(false)
     A.introPanel=w
+    shield(true)
     scene("intro")
 end
+Events.OnKeyPressed.Add(function(key)
+    if A.introPanel and (key==Keyboard.KEY_SPACE or key==Keyboard.KEY_ESCAPE) then closeIntro("skipped (key)") end
+end)
+Events.OnPlayerDeath.Add(function() if shielded or A.introPanel then closeIntro("death") end end)
+Events.OnDisconnect.Add(function() if shielded or A.introPanel then closeIntro("disconnect") end end)
 -- The intro starts when the world is really on screen (first synced tick after joining), not at OnNewGame: in multiplayer the
 -- loading screen takes longer than the whole intro, so it used to run behind it. Once per join.
 local introPending=true

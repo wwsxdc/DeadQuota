@@ -165,11 +165,16 @@ end
 function Panel:intel(s)
     self:line(211,89,"ДНЕВНЫЕ ЦЕЛИ   //   07:00",amber,UIFont.Medium)
     self:line(211,128,"Выберите квадрат для GPS. Координаты примерные.",muted)
+    local row=0
     for j=1,s.poiCount or 0 do
         local id=s["pid"..j]
-        local t=string.format("%02d    %s    /    %.2f   %.2f",j,D.poiNames[s["pk"..j]],s["px"..j]/100,s["py"..j]/100)
-        self:button(211,110+j*55,532,46,t,function() D.track=id end,D.track==id)
+        if not D.poiCleared[id] then
+            row=row+1
+            local t=string.format("%02d    %s    /    %.2f   %.2f",row,D.poiNames[s["pk"..j]],s["px"..j]/100,s["py"..j]/100)
+            self:button(211,110+row*55,532,46,t,function() D.track=id end,D.track==id)
+        end
     end
+    if row==0 then self:line(211,165,"Активных точек нет. Новые появятся в 07:00.",muted) end
     self:line(211,403,"Маяк отряда слышен в радиусе 80 клеток.",green)
     self:line(211,430,"Возьмите GPS в руку. Частые сигналы означают, что вы рядом.",muted)
 end

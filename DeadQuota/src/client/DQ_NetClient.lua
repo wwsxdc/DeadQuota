@@ -37,8 +37,34 @@ end
 -- Old server-side sound names that now map to scenes (tools/scenes.py); "ignore" has no clip anymore.
 local SCENE_OF={DQ_Static="radio_surge",DQ_Ring="shock",DQ_NightSiren="night_start"}
 local IGNORE={DQ_Cough=true}
-function D.alertSound(name)
+-- The radio-static scene (radio_surge) plays ONCE per phase / event key: never from a per-tick check. It has a 15 s cooldown between any
+-- two plays, is skipped while the clip is still playing, and is stopped explicitly when the phase ends (D.radioStop).
+D.radio=D.radio or {played={},last=-1e9,run=nil}
+function D.radioSurge(key)
+    if not getPlayer() or not D.Audio.enabled or not D.scn then return end
+    local r=D.radio
+    key=key or "any"
+    local t=D.sec()
+    if r.played[key] then return end
+    if t-r.last<15 then print("[DQ_SURGE] radio_surge '"..key.."' skipped: cooldown") return end
+    local playing=false
+    pcall(function() playing=getPlayer():getEmitter():isPlaying("DQ_RadioSurge") end)
+    if playing then print("[DQ_SURGE] radio_surge '"..key.."' skipped: still playing") return end
+    r.played[key]=true r.last=t
+    r.run=D.scn.play("radio_surge")
+    print("[DQ_SURGE] radio_surge '"..key.."' started")
+end
+function D.radioReset(key) D.radio.played[key]=nil end
+function D.radioStop()
+    local r=D.radio
+    if r.run and D.scn then D.scn.stopRun(r.run) end
+    r.run=nil
+    pcall(function() getPlayer():getEmitter():stopSoundByName("DQ_RadioSurge") end)
+    print("[DQ_SURGE] radio_surge stopped")
+end
+function D.alertSound(name,key)
     if not getPlayer() or not D.Audio.enabled or IGNORE[name] then return end
+    if name=="DQ_Static" then D.radioSurge(key) return end
     if SCENE_OF[name] and D.scn then D.scn.play(SCENE_OF[name]) return end
     getPlayer():playSound(name)
 end
@@ -52,7 +78,7 @@ function D.handlers.BroadcastAlert(a)
     D.message=localized(a.text) D.untilTime=D.sec()+7
     if a.code=="siren" and D.scn and D.client.ready and D.Audio.enabled then
         D.scn.play("siren_pulse",{at={x=D.client.x,y=D.client.y,z=D.client.z}})   -- the FOB itself, not the listener
-    elseif a.sound then D.alertSound(a.sound) end
+    elseif a.sound then D.alertSound(a.sound,a.code) end
 end
 
 function D.handlers.DropPodSpawned(a)

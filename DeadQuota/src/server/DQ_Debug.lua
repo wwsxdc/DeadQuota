@@ -106,7 +106,7 @@ end
 function D.actions.DebugLiveScreamer(p,a,s)
     if not isAdmin(p) then return end
     local ok=D.debugScreamer and D.debugScreamer(p)
-    D.alert(ok and "DQ debug: live screamer spawned 16-29 tiles away (it charges when you are within 14)" or "DQ debug: no free square for a screamer",p,nil,"debug-live")
+    D.alert(ok and "DQ debug: live screamer spawned 5-8 tiles from you (it charges when it notices you)" or "DQ debug: no free square for a screamer",p,nil,"debug-live")
 end
 
 function D.actions.DebugSpawn(p,a,s)

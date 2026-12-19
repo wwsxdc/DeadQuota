@@ -49,7 +49,7 @@ end
 D.handlers.Frenzy=function(a) a.untilTime=D.sec()+18 D.frenzy=a end
 D.handlers.SterilizationPhase=function(a)
     if a.phase==5 then D.flash=D.sec()+3 scene("sterilization")
-    else alert("Фаза "..a.phase,"DQ_Static") end
+    else alert("Фаза "..a.phase) D.radioReset("phase"..a.phase) D.alertSound("DQ_Static","phase"..a.phase) end
 end
 D.handlers.OutbreakEvent=function(a)
     local site=D.Config.sites[a.id]
@@ -67,8 +67,8 @@ D.handlers.NightSurge=function(a)
         alert("Ночной режим. Контейнеры до 06:00")
         scene("night_start")
         if getGameTime():getNightsSurvived()<=0 then D.scn.after(ZombRand(25,31),"phantom_rush") end
-    elseif a.mode=="start" then D.alertSound("DQ_Static")      -- sound only, no top-of-screen text
-    end
+    elseif a.mode=="start" then D.radioReset("surge") D.alertSound("DQ_Static","surge")      -- sound only, once per surge
+    else D.radioStop() D.radioReset("surge") end
 end
 local sped={}
 local burned={}
@@ -140,7 +140,6 @@ Events.OnTick.Add(D.guard("atmosphere",function()
         local v=p:getVehicle()
         if v and v:getDriver()==p and v:getHeadlightsOn() then car=v v:setHeadlightsOn(false) end
     end
-    if (s.surge or s.phase==4) and t>=nextRadio then nextRadio=t+(s.surge and 8 or 45) scene("radio_surge") end
     if t>=nextWeather then nextWeather=t+1 weather(p,s) end
 end))
 Events.OnDisconnect.Add(restore)

@@ -49,7 +49,7 @@ local function walkable(b)
 end
 function D.debugScreamer(p)
     local a=D.pos(p)
-    local ranges={{16,29},{10,16},{5,10}}
+    local ranges={{5,8},{8,16},{16,29}}      -- admin test: right next to the player first
     for _,r in ipairs(ranges) do
         for j=1,60 do
             local spot=D.point(a,r[1],r[2])
@@ -63,6 +63,7 @@ function D.debugScreamer(p)
                     active[id]={z=z,state="idle"} D.zref[id]=z
                     z:doZombieSpeed(3)
                     D.log("screamer.debug",id.." range="..r[1].."-"..r[2])
+                    print("[DQ_SCREAMER] admin spawn id="..id.." at "..spot.x..","..spot.y.." ("..r[1].."-"..r[2].." tiles from "..a.x..","..a.y..")")
                     return true
                 end
             end
@@ -85,12 +86,24 @@ end
 function D.clearScream() for id in pairs(active) do remove(id) end end
 function D.screamerRemoved(id) if active[id] then remove(id) end end
 
+-- Why a screamer was (not) spawned, in console.txt as [DQ_SCREAMER] (one line per change of reason, repeated every 30 s at most).
+local lastReason,lastAt="",-1e9
+local function skip(reason)
+    local t=D.sec()
+    if reason~=lastReason or t-lastAt>30 then
+        lastReason=reason lastAt=t
+        print("[DQ_SCREAMER] skip: "..reason)
+        D.log("screamer.skip",reason)
+    end
+end
+
 function D.spawnStep(s,h)
     D.refresh()
     if not D.night(h) then D.clearScream() return end
-    if s.surge then return end
+    if s.surge then skip("surge is on") return end
     if s.jammerActiveTonight then
         if not warned then D.log("screamer.blocked","jammer") warned=true end
+        skip("jammer is active tonight")
         return
     end
     warned=false
@@ -99,27 +112,36 @@ function D.spawnStep(s,h)
         D.players(function(p) if D.near(p,D.pos(e.z),95) then close=true end end)
         if not close then remove(id) end
     end
-    if nextScream>D.now() then return end
+    if nextScream>D.now() then skip("cooldown until "..string.format("%.1f",nextScream).." (now "..string.format("%.1f",D.now())..")") return end
     local a
+    local why="no player"
     D.players(function(p)
-        if a or math.floor(p:getZ())~=0 then return end
+        if a then return end
+        if math.floor(p:getZ())~=0 then why="player is not on the ground floor" return end
         local limit=0
+        local nearest=1e9
         for _,b in ipairs(s.sites) do
-            if not b.burnt and (D.near(p,b,65) or b.heat==3 or (s.phase>=3 and ZombRand(100)<8)) then
+            nearest=math.min(nearest,D.dist(D.pos(p),b))
+            -- only with a player at the outbreak (45 tiles), on a fully heated one, or sometimes in the late phases
+            if not b.burnt and (D.near(p,b,45) or b.heat==3 or (s.phase>=3 and ZombRand(100)<8)) then
                 limit=math.max(limit,math.min(2,b.heat))
             end
         end
         local count=0
         for _,e in pairs(active) do if D.near(p,D.pos(e.z),110) then count=count+1 end end
-        if count<limit then a=D.pos(p) end
+        if limit==0 then why="no unburnt outbreak within 45 tiles of "..p:getUsername().." (nearest "..math.floor(nearest)..")"
+        elseif count>=limit then why="limit "..limit.." reached ("..count.." screamers near "..p:getUsername()..")"
+        else a=D.pos(p) end
     end)
-    if not a then return end
+    if not a then skip(why) return end
     for j=1,30 do
         local spot=D.point(a,16,29)
         local count=0
         for _,entry in pairs(active) do if D.dist(spot,D.pos(entry.z))<=160 then count=count+1 end end
-        if count<2 and D.free(spot) then
+        local loaded=getCell():getGridSquare(spot.x,spot.y,0)          -- an unloaded square: wait until the player is closer
+        if count<2 and loaded and D.free(spot) then
             local z=D.spawn(spot,a,true)
+            print("[DQ_SCREAMER] attempt at "..spot.x..","..spot.y.." near "..a.x..","..a.y.." -> "..(z and "spawned" or "refused (zombie cap 120, surge or square not free)"))
             nextScream=D.now()+(z and 0.5 or 0.1)
             if z and z:getOnlineID()>=0 then
                 local id=z:getOnlineID()
@@ -132,6 +154,7 @@ function D.spawnStep(s,h)
             return
         end
     end
+    skip("no loaded free square 16-29 tiles from "..a.x..","..a.y.." after 30 tries")
 end
 
 -- one screamer: look at the world, ask sim_core what happens, apply the commands

@@ -75,7 +75,7 @@ function Panel:render()
         local dir,deg=heading(p)
         self:drawText(string.format("HDG %-2s %03d",dir,deg),x0+10,y0+48,0.35,g+0.25,0.35,0.9,font)
         local t
-        for _,v in ipairs(D.routes or {}) do if v.id==D.track then t=v end end
+        for _,v in ipairs(D.routes or {}) do if v.id==D.track and not (v.poi and D.poiCleared and D.poiCleared[v.id]) then t=v end end
         if t then
             local a={x=p:getX(),y=p:getY()}
             local dx,dy=t.x-a.x,t.y-a.y

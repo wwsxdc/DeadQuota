@@ -29,6 +29,15 @@ function S.head(name,vol)
     if not p then return 0 end
     local em=p:getEmitter()
     local id=em:playSound(name)
+    if not id or id==0 then
+        -- an invisible / ghost character gets no sound from its own emitter (the intro shield sets exactly that): play from a free
+        -- world emitter at the player's position instead; the player stands still while that happens
+        local ok,fem=pcall(function() return getWorld():getFreeEmitter(p:getX(),p:getY(),p:getZ()) end)
+        if ok and fem then
+            id=fem:playSound(name)
+            if id and id~=0 then em=fem end
+        end
+    end
     if not id or id==0 then return 0 end
     local m=(vol or 1)*D.volMult(name)
     if m~=1 then em:setVolume(id,m) end

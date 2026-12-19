@@ -60,6 +60,7 @@ function container()
  function c:getItems() return self.items end
  function c:AddItem(i) if type(i)=="string" then i=instanceItem(i) end table.insert(self.items,i) return i end
  function c:Remove(i) for j,v in ipairs(self.items) do if i==v then table.remove(self.items,j) end end end
+ function c:containsTypeRecurse(k) for _,i in ipairs(self.items) do if string.match(i:getFullType(),"[^.]+$")==k then return true end end return false end
  return c
 end
 ItemContainer={new=container}

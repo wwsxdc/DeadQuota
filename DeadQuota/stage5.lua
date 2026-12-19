@@ -48,3 +48,35 @@ assert(D.price(instanceItem("DeadQuota.SquadDogtag"))==180)
 local q=D.square(s.fob)
 assert(q:getObjects():get(0).setBlockAllTheSquareFlag)
 assert(not D.newProp(q,D.Config.sprites.patch,"patch").setBlockAllTheSquareFlag)
+
+-- point clearing: every zombie spawned for the point is dead, OR the quest item left the stash; passers-by never count
+local function zmock() return obj(0,0) end
+local m5=D.field()
+local v5={x=p.x+9,y=p.y,z=0,id="clr1",kind=2}
+m5.pois={v5}
+local z1,z2=zmock(),zmock()
+local keepSpawn=addZombiesInOutfit
+function addZombiesInOutfit() return list({z1,z2}) end
+D.poiStep(s)
+assert(v5.done and z1:getModData().DQ_POI_ID=="clr1" and z2:getModData().DQ_POI_ID=="clr1")
+D.poiStep(s) assert(not v5.cleared)
+local passer=zmock() passer.dead=true D.poiStep(s) assert(not v5.cleared)          -- an untagged dead zombie changes nothing
+z1.dead=true D.poiStep(s) assert(not v5.cleared)
+z2.dead=true D.poiStep(s) assert(v5.cleared)
+local sync5=0
+assert(not (D.field().pois[1]==v5 and false))
+local a={} D.fieldSync(a) assert((a.poiCount or 0)==0)                               -- gone from the synced list
+-- the other condition: the quest item is taken from the stash
+local v6={x=p.x+9,y=p.y+4,z=0,id="clr2",kind=2}
+m5.pois={v6}
+function addZombiesInOutfit() return list({zmock()}) end
+D.poiStep(s)
+assert(v6.done and not v6.cleared)
+local q6=D.square(v6.spot)
+local stash
+for i=0,q6:getObjects():size()-1 do local o=q6:getObjects():get(i) if o:getModData().dqTag=="DQ_POI_clr2" then stash=o:getContainer() end end
+assert(stash and stash:containsTypeRecurse("BlackBox"))
+D.poiStep(s) assert(not v6.cleared)
+for _,i in ipairs(stash.items) do if i:getFullType()=="DeadQuota.BlackBox" then stash:Remove(i) break end end
+D.poiStep(s) assert(v6.cleared)
+addZombiesInOutfit=keepSpawn

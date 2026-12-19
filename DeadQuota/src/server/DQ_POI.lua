@@ -7,6 +7,22 @@ local roads={{7910,10830},{8040,10830},{8100,10950},{8100,10992},{7660,11204},{7
 local loot={{"WaterBottleFull","Battery","Battery","Bullets9mmBox","DeadQuota.SquadDogtag"},
     {"PetrolCan","Wrench","Screwdriver","Bullets9mmBox","DeadQuota.BlackBox"},
     {"Bandage","Bandage","Pills","Antibiotics","DeadQuota.BioSample"}}
+local KEY={"SquadDogtag","BlackBox","BioSample"}      -- the quest item of each kind (type name without module)
+local live={}      -- poi id -> zombies spawned for it (server memory; the tag DQ_POI_ID on each zombie marks them in the world)
+local function tagGroup(v,group)
+    if not group then return 0 end
+    live[v.id]=live[v.id] or {}
+    local n=0
+    -- ArrayList: walk it by index, never with ipairs
+    for i=0,group:size()-1 do
+        local z=group:get(i)
+        z:getModData().DQ_POI_ID=v.id
+        table.insert(live[v.id],z)
+        n=n+1
+    end
+    return n
+end
+
 local function roll(m,day)
     local kinds={1,2,3}
     local pool={}
@@ -60,16 +76,61 @@ local function spawn(v)
     local x,y=spot.x,spot.y
     if v.kind==1 then
         local group=addZombiesInOutfit(x+1,y,0,2+ZombRand(2),"ArmyCamoGreen",0)
-        if group then D.each(group,function(z) z:Kill(nil) end) end
+        if group then
+            for i=0,group:size()-1 do group:get(i):getModData().DQ_POI_ID=v.id group:get(i):Kill(nil) end   -- the squad's dead, tagged too
+        end
     end
-    addZombiesInOutfit(x-2,y,0,n,v.kind==2 and "ArmyCamoGreen" or nil,50)
-    D.log("poi.spawn",v.id.." kind="..v.kind.." guards="..n.." at="..x..","..y)
+    v.spot={x=spot.x,y=spot.y,z=0}
+    local tagged=tagGroup(v,addZombiesInOutfit(x-2,y,0,n,v.kind==2 and "ArmyCamoGreen" or nil,50))
+    D.log("poi.spawn",v.id.." kind="..v.kind.." guards="..n.." tagged="..tagged.." at="..x..","..y)
+    print("[DQ_POI] spawn "..v.id.." kind="..v.kind.." zombies="..tagged.." at "..x..","..y)
     return true
 end
+-- A point is cleared when ONE of two things is true: the quest item left its stash (a player took it), or every zombie that was
+-- spawned for the point (tag DQ_POI_ID) is dead. Passers-by never count.
+local function stashHasKey(v)
+    local q=v.spot and D.square(v.spot)
+    if not q then return nil end                    -- square not loaded: unknown
+    local objs=q:getObjects()
+    for i=0,objs:size()-1 do
+        local o=objs:get(i)
+        if o:getModData().dqTag=="DQ_POI_"..v.id and o:getContainer() then
+            return o:getContainer():containsTypeRecurse(KEY[v.kind])
+        end
+    end
+    return nil
+end
+local function allDead(v)
+    local refs=live[v.id]
+    if not refs or #refs==0 then return false end
+    for _,z in ipairs(refs) do
+        local dead=false
+        pcall(function() dead=z:isDead() end)
+        if not dead then return false end
+    end
+    return true
+end
+local function checkCleared(m,v)
+    if not v.done or v.cleared then return end
+    local why
+    if stashHasKey(v)==false then why="item taken"
+    elseif allDead(v) then why="all poi zombies dead" end
+    if not why then return end
+    v.cleared=true
+    live[v.id]=nil
+    D.log("poi.cleared",v.id.." "..why)
+    print("[DQ_POI] cleared "..v.id.." ("..why..")")
+    D.sync()
+    sendServerCommand("DeadQuota","POI_Cleared",{id=v.id})
+    pcall(function() ModData.transmit("DeadQuota_Field") end)
+end
+
 function D.poiStep(s)
     local m=D.field()
     local day=math.floor(D.now()/24)
     if m.poiDay~=day then roll(m,day) end
+    for _,v in ipairs(m.pois) do checkCleared(m,v) end
+    if m.preview then checkCleared(m,m.preview) end
     if s.surge then return end
     for _,v in ipairs(m.pois) do
         if not v.done then D.players(function(p) if D.near(p,v,40) then spawn(v) end end) end
