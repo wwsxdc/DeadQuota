@@ -12,6 +12,8 @@ mod_zip = ROOT.parent / "outputs" / "DeadQuota-B42.zip"
 assert mod_zip.exists(), "run build.py first"
 dest = Path(sys.argv[1]) if len(sys.argv) > 1 else Path.home() / "Zomboid/Workshop/DeadQuota"
 old_id = None
+_idf = ROOT / "tools/workshop_id.txt"      # the id of the already published item (kept in git, the uploader writes it only into workshop.txt)
+if _idf.exists() and _idf.read_text().strip(): old_id = _idf.read_text().strip()
 if (dest / "workshop.txt").exists():            # keep the id of an already uploaded item
     for l in (dest / "workshop.txt").read_text(encoding="utf8").splitlines():
         if l.startswith("id=") and l[3:].strip(): old_id = l[3:].strip()
