@@ -31,3 +31,4 @@ Never claim a fix works without an in-game observation; say "built and syntax-ch
 
 | Item shows nothing in the hand | non-weapon items need `primaryAnimMask`/`secondaryAnimMask` + a `_Hand` model with Bip01_Prop1/2 attachments (see `pz-held-items-and-collision`) |
 | Walks through a prop that has a blocker | NoClip / ghost on (F10 shows the flags, "Admin flags OFF"); check `block|...` in the server log |
+| Join error "File doesn't match the one on the server: media/scripts/deadquota_items.txt /home/.../Zomboid/Workshop/DeadQuota/Contents/mods/DeadQuota/..." | a stale Workshop staging copy (tools/make_workshop.py writes `~/Zomboid/Workshop/DeadQuota`) is loaded instead of `~/Zomboid/mods/DeadQuota`; the game treats `Zomboid/Workshop/*/Contents/mods/*` as a mod source. Move it out of `~/Zomboid/Workshop` (or rerun make_workshop.py right before uploading) |
