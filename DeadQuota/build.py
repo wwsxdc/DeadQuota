@@ -31,6 +31,7 @@ def archive(dest,path):
  with zipfile.ZipFile(dest) as z:assert z.testzip() is None
 for v in [42]:
  root=Path("packed")/str(v)
+ shutil.rmtree(root,ignore_errors=True)      # a file deleted from src/ must not survive in the next build (DQ_OpenBar.lua did)
  mod=root/"DeadQuota"
  base=mod/"42" if v==42 else mod
  if v==42:(mod/"common").mkdir(parents=True,exist_ok=True)
@@ -178,6 +179,7 @@ Events.OnConnected.Add(apply)
  print("B",v,"Lua",len(list(media.rglob("*.lua"))),"OGG",len(list(media.rglob("*.ogg"))))
 shutil.copy("Collect-DeadQuota.ps1",out/"Collect-DeadQuota.ps1")
 test=Path("suite")
+shutil.rmtree(test,ignore_errors=True)
 shutil.copytree("textures",test/"textures",dirs_exist_ok=True)
 shutil.copytree("src",test/"src",dirs_exist_ok=True)
 shutil.copytree("tools",test/"tools",dirs_exist_ok=True)
