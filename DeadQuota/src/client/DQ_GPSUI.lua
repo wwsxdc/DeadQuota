@@ -11,6 +11,7 @@ local TYPE="DeadQuota.FieldGPS"
 local Panel=ISPanel:derive("DQGPS")
 local W,H=236,132
 local DIRS={"N","NE","E","SE","S","SW","W","NW"}
+local SCREEN_DIRS={"UP","UP-R","RIGHT","DN-R","DOWN","DN-L","LEFT","UP-L"}   -- direction on the screen towards the tracked target
 
 local function held(p)
     for _,i in ipairs({p:getPrimaryHandItem(),p:getSecondaryHandItem()}) do
@@ -18,6 +19,8 @@ local function held(p)
     end
     return false
 end
+
+D.gpsHeld=held     -- other UI (route menu) shows bearings and distances only while the GPS is in a hand
 
 local function heading(p)
     local f=p:getForwardDirection()
@@ -62,7 +65,16 @@ function Panel:render()
         for _,v in ipairs(D.routes or {}) do if v.id==D.track then t=v end end
         if t then
             local a={x=p:getX(),y=p:getY()}
-            self:drawText(string.format("> %s %dm",string.sub(tostring(t.name or t.id),1,10),math.floor(math.sqrt((t.x-a.x)^2+(t.y-a.y)^2))),x0+10,y0+64-6,0.30,0.55,0.30,0.9,UIFont.Small)
+            local dx,dy=t.x-a.x,t.y-a.y
+            local dist=math.floor(math.sqrt(dx*dx+dy*dy))
+            -- isometric screen space: the way to walk as the player SEES it (map north is up-right on screen, not up)
+            local sx,sy=dx-dy,(dx+dy)*0.5
+            local where="HERE"
+            if dist>=3 then
+                local ang=(math.deg(math.atan2(sx,-sy))+360)%360          -- 0 = screen up, 90 = screen right
+                where=SCREEN_DIRS[math.floor((ang+22.5)/45)%8+1]
+            end
+            self:drawText(string.format("> %s %dm %s",string.sub(tostring(t.name or t.id),1,8),dist,where),x0+10,y0+64-6,0.30,0.62,0.30,0.95,UIFont.Small)
         end
     end
     -- scanlines

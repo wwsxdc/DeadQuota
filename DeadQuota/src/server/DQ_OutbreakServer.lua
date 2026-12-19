@@ -55,6 +55,9 @@ end
 function A.FixThermite(p,a,s)
     if s.jam and not s.fix and D.near(p,s.sites[s.rig],6) then D.patch{D.P.set("fix",5),D.P.set("tech",p:getUsername())} D.sync() end
 end
+function A.FixThermiteCancel(p,a,s)
+    if s.fix and s.tech==p:getUsername() then D.patch{D.P.del("fix"),D.P.del("tech")} D.sync() end
+end
 function A.Hotwire(p,a,s)
     local v=p:getVehicle()
     if not v or v:getDriver()~=p or v:isHotwired() then return end

@@ -7,7 +7,7 @@ SandboxVars = {
     -- 4 = Normal
     -- 5 = Low
     -- 6 = None
-    Zombies = 4,
+    Zombies = 2,
     -- How zombies are distributed across the map. Default = Urban Focused
     -- 1 = Urban Focused
     -- 2 = Uniform
@@ -65,7 +65,7 @@ SandboxVars = {
     -- 10 = October
     -- 11 = November
     -- 12 = December
-    StartMonth = 11,
+    StartMonth = 12,
     -- Day of the month in which the game starts.
     StartDay = 1,
     -- Hour of the day in which the game starts. Default = 9 AM
@@ -96,7 +96,7 @@ SandboxVars = {
     -- 1 = Normal
     -- 2 = No Fog
     -- 3 = Endless Fog
-    FogCycle = 1,
+    FogCycle = 3,
     -- How long after the default start date (July 9, 1993) that plumbing fixtures (eg. sinks) stop being infinite sources of water. Default = 0 - 30 Days
     -- 1 = Instant
     -- 2 = 0 - 30 Days
@@ -128,37 +128,37 @@ SandboxVars = {
     -- 6 = 0 - 5 Years
     AlarmDecay = 2,
     -- How long after the default start date (July 9, 1993) that plumbing fixtures (eg. sinks) stop being infinite sources of water. Min: -1 Max: 2147483647 Default: 14
-    WaterShutModifier = 14,
+    WaterShutModifier = 0,
     -- How long after the default start date (July 9, 1993) that the world's electricity turns off for good. Min: -1 Max: 2147483647 Default: 14
-    ElecShutModifier = 14,
+    ElecShutModifier = 0,
     -- How long alarm batteries can last for after the power shuts off. Min: -1 Max: 2147483647 Default: 14
     AlarmDecayModifier = 14,
     -- Any food that can rot or spoil. Min: 0.00 Max: 4.00 Default: 0.80
-    FoodLootNew = 0.8,
+    FoodLootNew = 0.0,
     -- All other items that can be read, including books, fliers, and newspapers. Min: 0.00 Max: 4.00 Default: 0.60
-    LiteratureLootNew = 0.6,
+    LiteratureLootNew = 0.3,
     -- Books that provide skill XP multipliers. Min: 0.00 Max: 4.00 Default: 0.60
     SkillBookLoot = 0.6,
     -- Items that teach recipes. Min: 0.00 Max: 4.00 Default: 0.60
     RecipeResourceLoot = 0.6,
     -- Medicine, bandages and first aid tools. Min: 0.00 Max: 4.00 Default: 0.60
-    MedicalLootNew = 0.6,
+    MedicalLootNew = 0.3,
     -- Fishing Rods, Tents, camping gear etc. Min: 0.00 Max: 4.00 Default: 0.60
     SurvivalGearsLootNew = 0.6,
     -- Canned and dried food, beverages. Min: 0.00 Max: 4.00 Default: 0.60
-    CannedFoodLootNew = 0.6,
+    CannedFoodLootNew = 0.1,
     -- Weapons that are not tools in other categories. Min: 0.00 Max: 4.00 Default: 0.60
-    WeaponLootNew = 0.6,
+    WeaponLootNew = 0.1,
     -- Also includes weapon attachments. Min: 0.00 Max: 4.00 Default: 1.20
-    RangedWeaponLootNew = 1.2,
+    RangedWeaponLootNew = 0.1,
     -- Loose ammo, boxes and magazines. Min: 0.00 Max: 4.00 Default: 0.60
-    AmmoLootNew = 0.6,
+    AmmoLootNew = 0.25,
     -- Vehicle parts and the tools needed to install them. Min: 0.00 Max: 4.00 Default: 0.60
     MechanicsLootNew = 0.6,
     -- Everything else. Also affects foraging for all items in Town/Road zones. Min: 0.00 Max: 4.00 Default: 0.80
-    OtherLootNew = 0.8,
+    OtherLootNew = 0.5,
     -- All wearable items that are not containers. Min: 0.00 Max: 4.00 Default: 0.60
-    ClothingLootNew = 0.6,
+    ClothingLootNew = 0.5,
     -- Backpacks and other wearable/equippable containers, eg. cases. Min: 0.00 Max: 4.00 Default: 0.60
     ContainerLootNew = 0.6,
     -- Keys for buildings/cars, key rings, and locks. Min: 0.00 Max: 4.00 Default: 0.40
@@ -174,7 +174,7 @@ SandboxVars = {
     -- Items and weapons which are used in both animal and plant agriculture, such as Seeds, Trowels, or Shovels. Min: 0.00 Max: 4.00 Default: 0.60
     FarmingLootNew = 0.6,
     -- Items and weapons which are Tools but don't fit in other categories such as Mechanics or Farming. Min: 0.00 Max: 4.00 Default: 0.60
-    ToolLootNew = 0.6,
+    ToolLootNew = 0.4,
     -- <BHC> [!] It is recommended that you DO NOT change this. [!] <RGB:1,1,1>   Can be used to adjust the number of rolls made on loot tables when spawning loot. Will not reduce the number of rolls below 1. Can negatively affect performance if set to high values. It is highly recommended that this not be changed. Min: 0.10 Max: 100.00 Default: 1.00
     RollsMultiplier = 1.0,
     -- A comma-separated list of item types that won't spawn as ordinary loot.
@@ -217,9 +217,9 @@ SandboxVars = {
     -- 3 = Normal (100 Days)
     -- 4 = Slow (200 Days)
     -- 5 = Very Slow (500 Days)
-    ErosionSpeed = 4,
+    ErosionSpeed = 1,
     -- For a custom Erosion Speed. Zero means use the Erosion Speed option. Maximum is 36,500 days (approximately 100 years). Min: -1 Max: 36500 Default: 0
-    ErosionDays = 0,
+    ErosionDays = 3650,
     -- The speed of plant growth. Default = Normal
     -- 1 = Very Fast
     -- 2 = Fast
@@ -250,7 +250,7 @@ SandboxVars = {
     -- 3 = Normal
     -- 4 = Abundant
     -- 5 = Very Abundant
-    NatureAbundance = 3,
+    NatureAbundance = 1,
     -- How likely the player is to activate a house alarm when breaking into a new house. Default = Sometimes
     -- 1 = Never
     -- 2 = Extremely Rare
@@ -258,7 +258,7 @@ SandboxVars = {
     -- 4 = Sometimes
     -- 5 = Often
     -- 6 = Very Often
-    Alarm = 4,
+    Alarm = 1,
     -- How frequently the doors of homes and buildings will be locked when discovered. Default = Very Often
     -- 1 = Never
     -- 2 = Extremely Rare
@@ -266,7 +266,7 @@ SandboxVars = {
     -- 4 = Sometimes
     -- 5 = Often
     -- 6 = Very Often
-    LockedHouses = 6,
+    LockedHouses = 1,
     -- Spawn with Chips, a Water Bottle, a Small Backpack, a Baseball Bat, and a Hammer.
     StarterKit = false,
     -- Nutritional value of food affects the player's condition. Turning this off will stop the player gaining or losing weight.
@@ -285,7 +285,7 @@ SandboxVars = {
     -- 4 = High
     -- 5 = Very High
     -- 6 = No decay
-    FridgeFactor = 3,
+    FridgeFactor = 1,
     -- When greater than 0, loot will not respawn in zones that have been visited within this number of in-game hours. Min: 0 Max: 2147483647 Default: 0
     SeenHoursPreventLootRespawn = 0,
     -- When greater than 0, after X hours, all containers in towns and trailer parks in the world will respawn loot. To spawn loot a container must have been looted at least once. Loot respawn is not impacted by visibility or subsequent looting. Min: 0 Max: 2147483647 Default: 0
@@ -314,14 +314,14 @@ SandboxVars = {
     -- 11 = 10
     -- 12 = 11
     -- 13 = 12
-    TimeSinceApo = 1,
+    TimeSinceApo = 3,
     -- How much water plants will lose per day, and their ability to avoid disease. Default = Normal
     -- 1 = Very High
     -- 2 = High
     -- 3 = Normal
     -- 4 = Low
     -- 5 = Very Low
-    PlantResilience = 3,
+    PlantResilience = 1,
     -- The yield of plants when harvested. Default = Normal
     -- 1 = Very Poor
     -- 2 = Poor
@@ -341,7 +341,7 @@ SandboxVars = {
     -- 2 = Once
     -- 3 = Sometimes
     -- 4 = Often
-    Helicopter = 2,
+    Helicopter = 1,
     -- How often zombie-attracting metagame events like distant gunshots will occur. Default = Sometimes
     -- 1 = Never
     -- 2 = Sometimes
@@ -385,7 +385,7 @@ SandboxVars = {
     -- 2 = Dark
     -- 3 = Normal
     -- 4 = Bright
-    NightDarkness = 3,
+    NightDarkness = 2,
     -- The time from dusk to dawn. Default = Normal
     -- 1 = Always Night
     -- 2 = Long
@@ -521,7 +521,7 @@ SandboxVars = {
     -- 3 = Normal
     -- 4 = High
     -- 5 = Very High
-    CarGeneralCondition = 3,
+    CarGeneralCondition = 1,
     -- The amount of damage dealt to vehicles that crash. Default = Normal
     -- 1 = Very Low
     -- 2 = Low
@@ -554,15 +554,15 @@ SandboxVars = {
     -- 1 = Low
     -- 2 = Normal
     -- 3 = High
-    ChanceHasGas = 2,
+    ChanceHasGas = 1,
     -- Whether a player can discover a car that has been cared for  after the Knox infection struck. Default = Low
     -- 1 = None
     -- 2 = Low
     -- 3 = Normal
     -- 4 = High
-    RecentlySurvivorVehicles = 2,
+    RecentlySurvivorVehicles = 1,
     -- If certain melee weapons will be able to strike multiple zombies in one hit.
-    MultiHitZombies = false,
+    MultiHitZombies = true,
     -- Chance of being bitten when a zombie attacks from behind. Default = High
     -- 1 = Low
     -- 2 = Medium
@@ -660,7 +660,7 @@ SandboxVars = {
     -- 6 = Very Often
     AnimalPathChance = 4,
     -- The frequency and intensity of eg. rats in infested buildings. Min: 0 Max: 50 Default: 25
-    MaximumRatIndex = 25,
+    MaximumRatIndex = 50,
     -- How long it takes for the Maximum Vermin Index to be reached. Min: 0 Max: 365 Default: 90
     DaysUntilMaximumRatIndex = 90,
     -- If a piece of media hasn't been fully seen or read, this setting determines whether it's displayed fully, displayed as "???", or hidden completely. Default = Completely hidden
@@ -690,7 +690,7 @@ SandboxVars = {
     -- 3 = Normal
     -- 4 = Abundant
     -- 5 = Very Abundant
-    FishAbundance = 2,
+    FishAbundance = 1,
     -- When a skill is at this level or above, television/VHS/other media  will not provide XP for it. Min: 0 Max: 10 Default: 3
     LevelForMediaXPCutoff = 3,
     -- When a skill is at this level or above, scrapping furniture does not provide XP for the relevant skill. Does not apply to Electrical. Min: 0 Max: 10 Default: 0
@@ -714,19 +714,19 @@ SandboxVars = {
     -- <BHC> [!] It is recommended that you DO NOT change this. Changing this can result in performance issues. [!] <RGB:1,1,1>   When enabled, dirt can be placed, and farming performed on other than the ground level.
     PlaceDirtAboveground = false,
     -- The speed of plant growth. Min: 0.10 Max: 100.00 Default: 1.00
-    FarmingSpeedNew = 1.0,
+    FarmingSpeedNew = 0.1,
     -- The abundance of harvested crops. Min: 0.10 Max: 10.00 Default: 1.00
-    FarmingAmountNew = 1.0,
+    FarmingAmountNew = 0.1,
     -- The chance that any building will already be looted when found. Check the "Advanced" box below to use a custom number. Min: 0 Max: 200 Default: 25
-    MaximumLooted = 25,
+    MaximumLooted = 200,
     -- How long it takes for Maximum Looted Building Chance to be reached. Min: 0 Max: 3650 Default: 90
-    DaysUntilMaximumLooted = 90,
+    DaysUntilMaximumLooted = 0,
     -- The chance that any rural building will already be looted when found. Check the "Advanced" box below to use a custom number. Min: 0.00 Max: 2.00 Default: 0.50
-    RuralLooted = 0.5,
+    RuralLooted = 2.0,
     -- The maximum loot that won't spawn when Days Until Maximum Diminished Loot is reached. Check the "Advanced" box below to use an exact percentage. Min: 0 Max: 100 Default: 20
     MaximumDiminishedLoot = 20,
     -- How long it takes for Maximum Diminished Loot Percentage to be reached. Min: 0 Max: 3650 Default: 3650
-    DaysUntilMaximumDiminishedLoot = 3650,
+    DaysUntilMaximumDiminishedLoot = 0,
     -- Functions as a multiplier when applying muscle strain from swinging weapons or carrying heavy loads. Min: 0.00 Max: 10.00 Default: 0.70
     MuscleStrainFactor = 0.7,
     -- Functions as a multiplier when applying discomfort from worn items. Min: 0.00 Max: 10.00 Default: 0.80
@@ -818,7 +818,7 @@ SandboxVars = {
         -- 5 = 2-3 Days
         -- 6 = 1-2 Weeks
         -- 7 = Never
-        Mortality = 5,
+        Mortality = 4,
         -- How quickly infected corpses rise as zombies. Default = 0-1 Minutes
         -- 1 = Instant
         -- 2 = 0-30 Seconds
@@ -911,7 +911,7 @@ SandboxVars = {
     },
     ZombieConfig = {
         -- Set by the "Zombie Count" population option, or by a custom number here. Insane = 2.5, Very High = 1.6, High = 1.2, Normal = 0.65, Low = 0.15, None = 0.0. Min: 0.00 Max: 4.00 Default: 0.65
-        PopulationMultiplier = 0.65,
+        PopulationMultiplier = 1.6,
         -- A multiplier for the desired zombie population at the start of the game. Insane = 3.0, Very High = 2.0, High = 1.5, Normal = 1.0, Low = 0.5, None = 0.0. Min: 0.00 Max: 4.00 Default: 1.00
         PopulationStartMultiplier = 1.0,
         -- A multiplier for the desired zombie population on the peak day. Insane = 3.0, Very High = 2.0, High = 1.5, Normal = 1.0, Low = 0.5, None = 0.0. Min: 0.00 Max: 4.00 Default: 1.50

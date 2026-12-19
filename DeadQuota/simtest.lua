@@ -158,12 +158,12 @@ Outbreak.progress(pro,{dt=0.5,near=true}) assert(not pro.jam and pro.work==69.5)
 
 -- ---------- weather
 local wx=Weather.compute({hour=12,now_h=100,phase=1,dists={},lit=true})
-assert(wx.fog==0 and wx.temp==13 and wx.precip==false and wx.view==false and wx.desat==false)
+assert(wx.fog==0.30 and wx.temp==13 and wx.precip==false and wx.view==false and wx.desat==false)
 wx=Weather.compute({hour=23,now_h=51,phase=2,dists={},lit=false,scout=true,desat=0.5,cloud=0.85})
-assert(wx.fog==0.64 and wx.temp==1 and wx.precip==0.18 and wx.view==6 and wx.ambient==0.05 and wx.desat==0.5)
-wx=Weather.compute({hour=12,now_h=100,phase=1,dists={50},heat={1},burn={false}}) assert(wx.fog==0)          -- 50 > 44
+assert(wx.fog==0.78 and wx.temp==1 and wx.precip==0.18 and wx.view==6 and wx.ambient==0.05 and wx.desat==0.5)
+wx=Weather.compute({hour=12,now_h=100,phase=1,dists={50},heat={1},burn={false}}) assert(wx.fog==0.30)          -- 50 > 44
 wx=Weather.compute({hour=12,now_h=100,phase=1,dists={40},heat={1},burn={false}}) assert(wx.fog==0.88)
-wx=Weather.compute({hour=12,now_h=100,phase=1,dists={40},heat={1},burn={true}}) assert(wx.fog==0)            -- burnt sites no longer fog
+wx=Weather.compute({hour=12,now_h=100,phase=1,dists={40},heat={1},burn={true}}) assert(wx.fog==0.30)            -- burnt sites no longer fog
 wx=Weather.compute({hour=7,now_h=100,phase=2,dists={}}) assert(wx.fog==0.46)
 
 -- ---------- director
@@ -211,7 +211,7 @@ assert(camp.crash.a==nil and core2:pollCommands()[1].cmd=="SEND_CLIENT")        
 -- ---------- client backend (stays Lua): weather + director
 local ClientCore=require "sim_core/client_core"
 local cc=ClientCore.new({seed=11},{})
-assert(cc:query("weather",{hour=12,now_h=100,phase=1,dists={}}).fog==0)
+assert(cc:query("weather",{hour=12,now_h=100,phase=1,dists={}}).fog==0.30)
 cc:dispatch("DirectorPick",{t_s=1,night=true,fog=0,indoors=true,moving=false,near_site=false})
 local sc=cc:pollCommands() assert(sc[1].cmd=="SCENE" and sc[1].id=="amb_wetbreath")
 assert(not cc:dispatch("ZombieKill",{}))

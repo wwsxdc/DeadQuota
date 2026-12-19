@@ -16,6 +16,8 @@ User data: `~/Zomboid/` (mods, `console.txt`, `Logs/`, `mod_storage/<modid>/`, `
 - Vanilla Lua/scripts are the best examples: `grep -rn "playUISound" media/lua | head`.
 - Docs: see `references/links.md`.
 
+See also `pz-held-items-and-collision` (models in hand, collision for custom props).
+
 ## Mod layout
 `mods/<id>/42/mod.info` + `42/media/...` and an (empty) `common/`. `id` must be alnum with single `-._` separators.
 Mod files with a vanilla path (e.g. `media/clothing/clothing.xml`, `media/fileGuidTable.xml`) are logged as "overrides" but are merged by name/GUID in practice (outfit + GUID table additions worked).

@@ -13,7 +13,7 @@ with zipfile.ZipFile(dst, "w", zipfile.ZIP_DEFLATED) as z, zipfile.ZipFile(mod) 
     for i in m.infolist():
         if not i.is_dir(): z.writestr("DeadQuota-dq04-pack/Zomboid/mods/" + i.filename, m.read(i))
     for f in sorted(prof.iterdir()):
-        if f.name.startswith("README"): z.write(f, "DeadQuota-dq04-pack/" + f.name)
+        if f.name.startswith("README") or f.name.endswith(".bat"): z.write(f, "DeadQuota-dq04-pack/" + f.name)
         else: z.write(f, "DeadQuota-dq04-pack/Zomboid/Server/" + f.name)
     z.write(ROOT / "Collect-DeadQuota.ps1", "DeadQuota-dq04-pack/Collect-DeadQuota.ps1")
 with zipfile.ZipFile(dst) as z:

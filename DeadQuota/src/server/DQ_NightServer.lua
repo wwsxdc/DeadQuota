@@ -6,7 +6,10 @@ local function removeOld(q,active)
     local objects=q:getObjects()
     for j=objects:size()-1,0,-1 do
         local o=objects:get(j)
-        if o:getName()=="DQ_Night" and not active[o:getModData().dqNight] then q:transmitRemoveItemFromSquare(o) end
+        if o:getName()=="DQ_Night" and not active[o:getModData().dqNight] then
+            D.unblock(q,"night:"..tostring(o:getModData().dqNight))
+            q:transmitRemoveItemFromSquare(o)
+        end
     end
 end
 
@@ -32,6 +35,7 @@ local function materialize(i,c)
                             o:getModData().dqNight=c.id
                             q:AddTileObject(o)
                             o:transmitCompleteItemToClients()
+                            D.block(q,"night:"..c.id)
                             D.patch{D.P.set("nightCrates.#"..i..".x",b.x),D.P.set("nightCrates.#"..i..".y",b.y),D.P.set("nightCrates.#"..i..".placed",true)}
                             D.sync()
                             return
@@ -123,34 +127,22 @@ local function valid(c,p)
     D.each(q:getObjects(),function(o) if o:getModData().dqNight==c.id then ok=true end end)
     return ok
 end
-function D.actions.OpenNightCrate(p,a,s)
-    if not D.night(D.hour()) then return end
-    if s.opening then return D.alert("Идёт вскрытие другого контейнера",p) end
-    for _,c in ipairs(s.nightCrates) do
-        if c.id==a.crateId and valid(c,p) then
-            -- a tool is always required: engineer + crowbar = quiet, a silent cutter (consumed) = quiet, crowbar alone = loud
-            local crowbar=p:getInventory():containsTypeRecurse("Base.Crowbar")
-            local quiet
-            if D.role(p)=="engineer" and crowbar then quiet=true
-            elseif D.take(p,"DeadQuota.SilentCutter") then quiet=true
-            elseif crowbar then
-                quiet=false
-                D.markSound(c.x,c.y,0)
-                addSound(p,c.x,c.y,0,35,100)
-            else return D.alert("Нужен лом или резак",p) end
-            D.patch{D.P.set("opening",c.id),D.P.set("opener",p:getUsername()),D.P.set("endOpen",D.sec()+(quiet and 4 or 8))}
-            D.alert(quiet and "Тихое вскрытие, 4 с" or "Вскрытие ломом, 8 с",p)
-            D.sync() return
-        end
-    end
+-- Opening a night crate is a vanilla timed action on the client (progress bar + animation, client/DQ_OpenAction.lua):
+--   start  -> OpenNightCrate{crateId}               checks the tool, makes noise if loud, records endOpen (= earliest finish)
+--   finish -> OpenNightCrate{crateId,finish=true}   gives the loot once the time really passed
+--   cancel -> OpenNightCancel
+-- A start that is never finished is dropped after 30 s.
+local function toolMode(p)
+    -- a tool is always required: engineer + crowbar = quiet, a silent cutter (consumed) = quiet, crowbar alone = loud
+    local crowbar=p:getInventory():containsTypeRecurse("Base.Crowbar")
+    if D.role(p)=="engineer" and crowbar then return true end
+    if D.take(p,"DeadQuota.SilentCutter") then return true end
+    if crowbar then return false end
+    return nil
 end
-function D.openStep(s,t)
-    if not s.opening then return end
-    local user
-    D.players(function(p) if p:getUsername()==s.opener then user=p end end)
+local function complete(s,user)
     for ci,c in ipairs(s.nightCrates) do
-        if c.id==s.opening and user and valid(c,user) and D.night(D.hour()) then
-            if t<s.endOpen then return end
+        if c.id==s.opening and valid(c,user) and D.night(D.hour()) then
             local kind="DeadQuota."..c.lootType
             local i=instanceItem(kind)
             if not i then break end
@@ -170,8 +162,50 @@ function D.openStep(s,t)
             break
         end
     end
-    D.patch{D.P.del("opening"),D.P.del("endOpen"),D.P.del("opener")}
+    D.patch{D.P.del("opening"),D.P.del("endOpen"),D.P.del("startOpen"),D.P.del("opener")}
     D.sync()
+end
+function D.actions.OpenNightCrate(p,a,s)
+    if not D.night(D.hour()) then return end
+    if a.finish then
+        if s.opening and s.opening==a.crateId and s.opener==p:getUsername() and D.sec()>=(s.startOpen or 0)+0.5*((s.endOpen or 0)-(s.startOpen or 0)) then complete(s,p) end
+        return
+    end
+    if s.opening then return D.alert("Идёт вскрытие другого контейнера",p) end
+    for _,c in ipairs(s.nightCrates) do
+        if c.id==a.crateId and valid(c,p) then
+            local quiet=toolMode(p)
+            if quiet==nil then return D.alert("Нужен лом или резак",p) end
+            if not quiet then
+                D.markSound(c.x,c.y,0)
+                addSound(p,c.x,c.y,0,35,100)
+            end
+            D.patch{D.P.set("opening",c.id),D.P.set("opener",p:getUsername()),D.P.set("startOpen",D.sec()),D.P.set("endOpen",D.sec()+(quiet and 4 or 8))}
+            D.sync() return
+        end
+    end
+end
+function D.actions.OpenNightCancel(p,a,s)
+    if s.opening and s.opener==p:getUsername() then
+        D.patch{D.P.del("opening"),D.P.del("endOpen"),D.P.del("startOpen"),D.P.del("opener")}
+        D.sync()
+    end
+end
+function D.openStep(s,t)
+    if not s.opening then return end
+    local user
+    D.players(function(p) if p:getUsername()==s.opener then user=p end end)
+    local ok=false
+    if user then
+        for _,c in ipairs(s.nightCrates) do
+            if c.id==s.opening and valid(c,user) then ok=true end
+        end
+    end
+    -- the opener walked away / left, or the client never finished or cancelled
+    if not ok or t>(s.endOpen or 0)+30 then
+        D.patch{D.P.del("opening"),D.P.del("endOpen"),D.P.del("startOpen"),D.P.del("opener")}
+        D.sync()
+    end
 end
 
 Events.LoadGridsquare.Add(D.guard("DQ_NightServer.LoadGridsquare",function(q)

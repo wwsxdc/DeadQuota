@@ -32,9 +32,11 @@ def render(sound_dir: Path):
         txt.extend([f"    sound {sname}", "    {", "        category = DeadQuota,", "        is3D = true,"])
         if loop: txt.append("        loop = true,")
         lo, hi = dist_of(sname) if is3d else (400, 800)   # head sounds: no attenuation
-        v = vol_of(sname)
-        for c in clips:
-            txt.extend(["        clip", "        {", f"            file = media/sound/{c},", f"            distanceMin = {lo},", f"            distanceMax = {hi},", f"            volume = {v},", "        }"])
+        # level per clip (tools/loudness.py matches each file to comparable vanilla sounds); the group entry shows the average
+        vols = [vol_of(Path(c).stem) if len(clips) > 1 else vol_of(sname) for c in clips]
+        v = round(sum(vols) / len(vols), 3)
+        for c, cv in zip(clips, vols):
+            txt.extend(["        clip", "        {", f"            file = media/sound/{c},", f"            distanceMin = {lo},", f"            distanceMax = {hi},", f"            volume = {cv},", "        }"])
         txt.extend(["    }", ""])
         lua.append(f'    {{name="{sname}",d3={str(is3d).lower()},loop={str(loop).lower()},clips={len(clips)},dur={dur:.1f},vol={v},dmin={lo if is3d else 0},dmax={hi if is3d else 0},note="{note}"}},')
     for name, g in groups.items():

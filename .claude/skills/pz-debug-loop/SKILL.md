@@ -28,3 +28,6 @@ description: Fast diagnosis playbook for Project Zomboid mod problems (sprites m
 5. **Record the lesson**: if the cause was a new trap, add one line to `pz-modding-b42` (verified facts only; mark guesses as unverified).
 
 Never claim a fix works without an in-game observation; say "built and syntax-checked, not run in game" otherwise.
+
+| Item shows nothing in the hand | non-weapon items need `primaryAnimMask`/`secondaryAnimMask` + a `_Hand` model with Bip01_Prop1/2 attachments (see `pz-held-items-and-collision`) |
+| Walks through a prop that has a blocker | NoClip / ghost on (F10 shows the flags, "Admin flags OFF"); check `block|...` in the server log |

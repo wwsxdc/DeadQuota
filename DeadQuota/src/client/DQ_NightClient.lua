@@ -30,9 +30,20 @@ D.handlers.Exposure=function(a)
         if not a.medic then D.cough=D.sec()+5 end
     end
 end
+-- Panic from a scream lasts ~14 s: the stat decays on its own within moments, so it is held at a fading floor
+local panicUntil,PANIC_SECONDS=0,14
+Events.OnTick.Add(D.guard("DQ_NightClient.panic",function()
+    local t=D.sec()
+    if t>=panicUntil then return end
+    local p=getPlayer()
+    if not p or p:isDead() then panicUntil=0 return end
+    local floor=35+65*((panicUntil-t)/PANIC_SECONDS)
+    local st=p:getStats()
+    if st:get(CharacterStat.PANIC)<floor then st:set(CharacterStat.PANIC,floor) end
+end))
 D.handlers.ScreamerShock=function()
     adjust(CharacterStat.PANIC,100,100) adjust(CharacterStat.ENDURANCE,-0.27,1)
-    alert("Акустический шок")
+    panicUntil=D.sec()+PANIC_SECONDS
     scene("shock")
 end
 D.handlers.Frenzy=function(a) a.untilTime=D.sec()+18 D.frenzy=a end
@@ -56,8 +67,8 @@ D.handlers.NightSurge=function(a)
         alert("Ночной режим. Контейнеры до 06:00")
         scene("night_start")
         if getGameTime():getNightsSurvived()<=0 then D.scn.after(ZombRand(25,31),"phantom_rush") end
-    elseif a.mode=="start" then alert("Выброс. Выключите свет","DQ_Static")
-    else alert("Выброс завершён") end
+    elseif a.mode=="start" then D.alertSound("DQ_Static")      -- sound only, no top-of-screen text
+    end
 end
 local sped={}
 local burned={}

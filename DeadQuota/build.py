@@ -80,21 +80,28 @@ for v in [42]:
   for lang in ("RU","EN"):
    put(media/"lua/shared/Translate"/lang/"UI.json",json.dumps(ui,ensure_ascii=False,indent=2))
  sc=media/"scripts"
+ HAND=("        attachment Bip01_Prop1\n        {\n            offset = -0.02 -0.06 -0.08,\n            rotate = 60.0 180.0 0.0,\n            scale = 1.0,\n        }\n"
+       "        attachment Bip01_Prop2\n        {\n            offset = 0.02 -0.06 -0.08,\n            rotate = 60.0 180.0 0.0,\n            scale = 1.0,\n        }\n")
  CUSTOM={"BioSample":0.075,"BlackBox":0.09}   # real FBX world/hand models (assets/models); scale = vanilla-calibrated, see tools/blender/glb_to_pz.py
  txt="module DeadQuota\n{\n"
  for k,scale in CUSTOM.items():
-  for kind,attach in (("Hand","        attachment Bip01_Prop1\n        {\n            offset = 0.0 0.0 0.0,\n            rotate = 0.0 0.0 0.0,\n        }\n"),("World","")):
+  for kind,attach in (("Hand",HAND),("World","")):
    txt+=f"    model DQ_{k}_{kind}\n    {{\n        mesh = WorldItems/DQ_{k},\n        texture = WorldItems/DQ_{k},\n        scale = {scale},\n{attach}    }}\n"
  # Field GPS: stand-in vanilla models (tactical walkie-talkie in hand, pager on the ground) until a custom sprite/model exists
- txt+="    model DQ_FieldGPS_Hand\n    {\n        mesh = weapons/1handed/WalkieTalkie,\n        texture = weapons/1handed/WalkieTalkie_Tactical,\n    }\n"
+ txt+="    model DQ_FieldGPS_Hand\n    {\n        mesh = weapons/1handed/WalkieTalkie,\n        texture = weapons/1handed/WalkieTalkie_Tactical,\n"+HAND+"    }\n"
  txt+="    model DQ_FieldGPS_World\n    {\n        mesh = WorldItems/Pager,\n        scale = 0.075,\n    }\n"
+ # Thermite rig item: stand-in vanilla model (battery charger) in hand and on the ground until a custom model exists
+ for kind,attach in (("Hand",HAND),("World","")):
+  txt+=f"    model DQ_ThermiteRig_{kind}\n    {{\n        mesh = WorldItems/CarBatteryCharger,\n        texture = WorldItems/CarBatteryCharger,\n        scale = 0.4,\n{attach}    }}\n"
  for k,(ru,en,icon) in items.items():
   mode="ItemType = base:normal," if v==42 else "Type = Normal,\n        DisplayName = "+en+","
   weight=20 if k=="ThermiteRig" else 0.45 if k=="FieldGPS" else 0.3
   if k=="FieldGPS": models_txt="StaticModel = DQ_FieldGPS_Hand,\n        WorldStaticModel = DQ_FieldGPS_World,"
+  elif k=="ThermiteRig": models_txt="StaticModel = DQ_ThermiteRig_Hand,\n        WorldStaticModel = DQ_ThermiteRig_World,"
   elif k in CUSTOM: models_txt=f"StaticModel = DQ_{k}_Hand,\n        WorldStaticModel = DQ_{k}_World,"
   else: models_txt=f"StaticModel = DQ{k},\n        WorldStaticModel = DQ{k},"
-  txt+=f"    item {k}\n    {{\n        {mode}\n        Icon = DQ_{k},\n        Weight = {weight},\n        {models_txt}\n    }}\n"
+  held="        primaryAnimMask = HoldingTorchRight,\n        secondaryAnimMask = HoldingTorchLeft,\n" if "_Hand" in models_txt else ""   # the engine draws StaticModel in hand only with these masks
+  txt+=f"    item {k}\n    {{\n        {mode}\n        Icon = DQ_{k},\n        Weight = {weight},\n{held}        {models_txt}\n    }}\n"
  # hidden cosmetic worn by Screamer zombies (clothing item DQ_ScreamerBack, bone-attached static model)
  txt+="    item ScreamerBack\n    {\n        DisplayCategory = MaleBody,\n        ItemType = base:clothing,\n        BodyLocation = base:zeddmg,\n        ClothingItem = DQ_ScreamerBack,\n        WorldRender = false,\n        hidden = true,\n    }\n"
  put(sc/"DeadQuota_Items.txt",txt+"}\n")

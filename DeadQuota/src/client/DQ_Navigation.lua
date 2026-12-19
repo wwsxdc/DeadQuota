@@ -114,20 +114,9 @@ HUD.render=D.guard("nav",function(self)
             elseif not v.site and D.near(p,v,3) and not v.approx and (not v.drop or v.landed) then
                 tip=v.night and "ПКМ / Вскрыть" or v.drop and "ПКМ / Забрать" or "ПКМ / Терминал"
             end
-            line(95,v.name.."    /    "..D.bearing(a,v).."    /    "..tip,1,0.83,0.45)
+            if D.Config.hud.track then line(95,v.name.."    /    "..D.bearing(a,v).."    /    "..tip,1,0.83,0.45) end
         end
-        if (v.drop or v.night) and not v.approx and D.near(p,v,48) then
-            local x=isoToScreenX(0,v.x+0.5,v.y+0.5,0)
-            local y=isoToScreenY(0,v.x+0.5,v.y+0.5,0)
-            local flying=v.drop and not v.landed
-            local f=flying and math.min(1,math.max(0,(v.due-t)/(s.fast and 8 or D.Config.flight))) or 0
-            local size=flying and 88 or 54
-            self:drawRect(x-18,y-3,36,6,0.6,0.02,0.02,0.02)
-            x=x+f*(100+24*math.sin(14*f))
-            y=y-300*f
-            local tex=D.icon(flying and "Chute" or "Crate")
-            if tex then self:drawTextureScaled(tex,x-size/2,y-size,size,size,1,1,1,1) end
-        end
+        -- no falling-crate animation: the drop is announced by its flare, the crate appears when it lands
     end
     if D.dist({x=a.x,y=a.y,z=0},D.Config.center)>750 then
         line(145,"СТЕНА СПОР / Вернитесь к центру 8110, 11600",1,0.3,0.15)
@@ -135,14 +124,7 @@ HUD.render=D.guard("nav",function(self)
     elseif s.rig then
         local action=s.fix and "Перезапуск "..math.ceil(s.fix).." с" or s.jam and "Заклинило / ПКМ рядом" or math.ceil(s.work).." с"
         line(145,"ТЕРМИТ   "..s.rig.."   /   "..action,1,0.78,0.34)
-    elseif s.opening then line(145,"Вскрытие / оставайтесь рядом",1,0.78,0.34)
     elseif s.locked then line(145,"Терминал заблокирован. Эвакуация недоступна",1,0.4,0.28)
-    elseif s.surge then line(145,"ВЫБРОС   /   Сохраняйте тишину",1,0.4,0.28) end
-    for _,e in pairs(D.signals or {}) do
-        if e.pos and e.pos.x and t-e.last<3 and D.near(p,e.pos,55) then
-            line(170,(e.state=="charging" and "КРИКУН ГОТОВИТСЯ К КРИКУ" or "КРИКУН").."   /   "..D.bearing(a,e.pos),1,0.37,0.25)
-            break
-        end
     end
 end)
 local hud

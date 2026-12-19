@@ -3,15 +3,16 @@ require "DQ_NetClient"
 local D=DQ
 
 -- Faint coloured light on the outbreak props (core / burned core / biomass patch). Client-side only, purely visual.
-local S=D.Config.sprites
-local GLOW={
-    [S.core]={0.85,0.07,0.04,5},
-    [S.coreBurned]={0.40,0.06,0.0,2},
-    [S.patch]={0.45,0.02,0.05,2},
+-- Our props are identified by the object name the server gave them (IsoObject name is synced to clients), e.g. DQ_SiteCore1, DQ_Pod.
+local GLOW_BY={  -- name prefix -> {r,g,b,radius}; checked in this order (longer, more specific prefixes first)
+    {"DQ_SiteBurned",{0.40,0.06,0.0,2}}, {"DQ_DbgCoreB",{0.40,0.06,0.0,2}},
+    {"DQ_SiteCore",{0.85,0.07,0.04,5}},  {"DQ_DbgCore",{0.85,0.07,0.04,5}},
+    {"DQ_SitePatch",{0.45,0.02,0.05,2}}, {"DQ_DbgPatch",{0.45,0.02,0.05,2}},
 }
--- Squares that carry a solid prop: objects delivered over the network may not refresh the square's collision cache on the
--- client, so recalculate once per square when it is first seen.
-local SOLID={[S.terminal]=true,[S.pod]=true,[S.rig]=true,[S.night]=true,[S.core]=true}
+local function glowOf(name)
+    for _,e in ipairs(GLOW_BY) do if string.sub(name,1,#e[1])==e[1] then return e[2] end end
+end
+local reported={}
 local fixed={}
 local lights={}    -- key "x,y,z" -> {light=, sprite=}
 local ticks=0
@@ -38,17 +39,11 @@ local function scanRaw()
                 local objs=sq:getObjects()
                 for i=0,objs:size()-1 do
                     local o=objs:get(i)
-                    local spr=o:getSprite()
-                    local name=spr and spr:getName()
-                    if name and SOLID[name] then
-                        local fk=key(x,y,pz)
-                        if not fixed[fk] then
-                            fixed[fk]=true
-                            pcall(function() sq:RecalcAllWithNeighbours(true) sq:setCachedIsFree(false) end)
-                            D.log("collision.fix",fk.." solid="..tostring(sq:isSolid()))
-                        end
+                    local name=o:getName()
+                    if name and string.sub(name,1,3)=="DQ_" then
+                        if not reported[name] then reported[name]=true D.log("prop.seen",name.." glow="..tostring(glowOf(name)~=nil)) end
                     end
-                    local g=name and GLOW[name]
+                    local g=name and glowOf(name)
                     if g then
                         local k=key(x,y,pz)
                         seen[k]=true

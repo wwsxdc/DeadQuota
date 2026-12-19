@@ -1,7 +1,8 @@
 DQ = DQ or {}
 DQ.Config = {
     -- Loose PNG sprites (no .pack): IsoSpriteManager.getSprite(name) loads them from the mod; see tools/process_assets.py
-    sprites={terminal="media/textures/dq_fob_terminal.png",pod="media/textures/dq_drop_pod.png",rig="media/textures/dq_thermite_rig.png",
+    hud={strip=false,track=false},   -- top screen plates: sterilization/quota strip and the tracked-route line (the Field GPS shows the route target now)
+    sprites={blank="media/textures/dq_blank.png",terminal="media/textures/dq_fob_terminal.png",pod="media/textures/dq_drop_pod.png",rig="media/textures/dq_thermite_rig.png",
         night="media/textures/dq_night_crate.png",core="media/textures/dq_outbreak_core.png",
         coreBurned="media/textures/dq_outbreak_core_burned.png",patch="media/textures/dq_biomass_patch.png"},
     flight=25, center={x=8110,y=11600,z=0}, base={x=8164,y=11268,z=0},

@@ -9,6 +9,43 @@ function D.free(a)
     return q and q:getFloor() and q:isFree(false) and q:isOutside()
 end
 
+-- Loose-PNG props have no tile flags, so the engine lets players walk through them. An invisible IsoThumpable that blocks the whole
+-- square (the way player-built crates do) gives the prop its collision: not thumpable by zombies, not dismantlable, no sprite drawn.
+function D.block(q,key)
+    if not q or not key then return end
+    local list=q:getObjects()
+    for i=0,list:size()-1 do
+        if list:get(i):getModData().dqBlock==key then return true end
+    end
+    local ok,err=pcall(function()
+        -- same recipe as vanilla server/Camping/camping_tent.lua and Map/MapObjects/MOLampOnPillar.lua (5-argument constructor, AddSpecialObject)
+        local t=IsoThumpable.new(getCell(),q,D.Config.sprites.blank,false,{})
+        t:setName("DQ_Block")
+        t:setCanPassThrough(false)
+        t:setCanBarricade(false)
+        t:setBlockAllTheSquare(true)
+        t:setIsThumpable(false)       -- zombies do not attack it
+        t:setIsDismantable(false)
+        t:setMaxHealth(100000) t:setHealth(100000)
+        t:getModData().dqBlock=key
+        q:AddSpecialObject(t)
+        t:transmitCompleteItemToClients()
+    end)
+    if not ok then D.log("block.fail",key.." "..tostring(err)) return false end
+    local note=""
+    pcall(function() note=" special="..q:getSpecialObjects():size() end)      -- (isBlockedTo is NOT a valid check: it ignores block-all thumpables)
+    D.log("block",key.." "..q:getX()..","..q:getY()..note)
+    return true
+end
+function D.unblock(q,key)
+    if not q then return end
+    local list=q:getObjects()
+    for i=list:size()-1,0,-1 do
+        local o=list:get(i)
+        if o:getModData().dqBlock==key then pcall(function() q:transmitRemoveItemFromSquare(o) q:RemoveTileObject(o) end) end
+    end
+end
+
 function D.container(a,tag,terminal)
     local q=D.square(a)
     if not q then return end
@@ -29,6 +66,7 @@ function D.container(a,tag,terminal)
     end
     q:AddTileObject(o)
     o:transmitCompleteItemToClients()
+    D.block(q,tag)
     return c or true
 end
 
@@ -132,9 +170,36 @@ function A.BuySupply(p,a,s)
     D.sync()
 end
 
+-- a landed supply drop is the black night-crate prop with a blocker; it disappears when the cargo is claimed
+local function dropObject(c)
+    local q=D.square(c)
+    if not q then return end
+    local list=q:getObjects()
+    for i=0,list:size()-1 do
+        if list:get(i):getModData().dqDrop==c.id then return list:get(i),q end
+    end
+    return nil,q
+end
+local function placeDrop(c)
+    local o,q=dropObject(c)
+    if o or not q then return end
+    o=IsoObject.new(q,D.Config.sprites.night,"DQ_Drop")
+    o:getModData().dqDrop=c.id
+    q:AddTileObject(o)
+    o:transmitCompleteItemToClients()
+    D.block(q,"drop:"..c.id)
+end
+local function removeDrop(c)
+    local o,q=dropObject(c)
+    if q then D.unblock(q,"drop:"..c.id) end
+    if o and q then pcall(function() q:transmitRemoveItemFromSquare(o) q:RemoveTileObject(o) end) end
+end
+
 function D.deliveryStep(s,t)
     for j,c in ipairs(s.drops) do
+        if c.landed then placeDrop(c) end
         if not c.landed and t>=c.due then
+            placeDrop(c)
             D.patch{D.P.set("drops.#"..j..".landed",true)}
             D.log("land",c.id)
             if c.kind==5 then D.markSound(c.x,c.y,0) addSound(nil,c.x,c.y,0,85,100) end
@@ -162,6 +227,7 @@ function A.Claim(p,a,s)
                 D.log("claim",c.id.." player="..p:getOnlineID().." "..kind.." id="..i:getID())
                 if sendAddItemToContainer then sendAddItemToContainer(inv,i) end
             end
+            removeDrop(c)
             D.patch{D.P.removeAt("drops",j)}
             D.sync()
             D.alert(c.kind==8 and "Глушилка получена. Включите её на базе" or "Груз в инвентаре",p,nil,"claimed")

@@ -30,7 +30,8 @@ function D.lure(a,n,exclude)
 end
 
 function D.spawn(a,target,special)
-    if getCell():getZombieList():size()>=90 then
+    -- a screamer is allowed a little over the normal cap: with 90+ zombies around at night they would never appear (log: cap|redirect)
+    if getCell():getZombieList():size()>=(special and 120 or 90) then
         D.lure(target,6)
         D.log("cap","redirect")
         return
@@ -41,22 +42,33 @@ function D.spawn(a,target,special)
 end
 
 -- test helper: a real, state-machine-driven screamer 16-29 tiles from the player (what spawnStep does near an outbreak at night)
+-- any loaded walkable square (indoors and in dense town too), 16-29 tiles away first, then closer
+local function walkable(b)
+    local q=D.square(b)
+    return q and q:getFloor() and q:isFree(false)
+end
 function D.debugScreamer(p)
     local a=D.pos(p)
-    for j=1,20 do
-        local spot=D.point(a,16,29)
-        if D.free(spot) then
-            local z=D.spawn(spot,a,true)
-            if z and z:getOnlineID()>=0 then
-                local id=z:getOnlineID()
-                z:getInventory():AddItem("DeadQuota.ScreamerGland")
-                active[id]={z=z,state="idle"} D.zref[id]=z
-                z:doZombieSpeed(3)
-                D.log("screamer.debug",id)
-                return true
+    local ranges={{16,29},{10,16},{5,10}}
+    for _,r in ipairs(ranges) do
+        for j=1,60 do
+            local spot=D.point(a,r[1],r[2])
+            if walkable(spot) then
+                -- debug: directly, ignoring the zombie cap and the surge pause of D.spawn
+                local group=addZombiesInOutfit(spot.x,spot.y,spot.z,1,"DQ_Screamer",50)
+                local z=group and group:size()>0 and group:get(0) or nil
+                if z and z:getOnlineID()>=0 then
+                    local id=z:getOnlineID()
+                    z:getInventory():AddItem("DeadQuota.ScreamerGland")
+                    active[id]={z=z,state="idle"} D.zref[id]=z
+                    z:doZombieSpeed(3)
+                    D.log("screamer.debug",id.." range="..r[1].."-"..r[2])
+                    return true
+                end
             end
         end
     end
+    D.log("screamer.debug","no square found")
 end
 
 local function remove(id)
@@ -102,7 +114,7 @@ function D.spawnStep(s,h)
         if count<limit then a=D.pos(p) end
     end)
     if not a then return end
-    for j=1,12 do
+    for j=1,30 do
         local spot=D.point(a,16,29)
         local count=0
         for _,entry in pairs(active) do if D.dist(spot,D.pos(entry.z))<=160 then count=count+1 end end
@@ -133,7 +145,12 @@ local function step(id,e,t)
     D.players(function(p)
         local pp=D.pos(p)
         local d=D.dist(pp,pos)
-        if d<=13.999 then near14[#near14+1]={pid=p:getOnlineID(),x=pp.x,y=pp.y,z=pp.z,sees=needSight and z:CanSee(p) and true or false} end
+        -- it notices a player like any zombie does: the zombie's own target (sight / hearing). Within 21 tiles, not "everyone inside 14"
+        if d<=20.999 then
+            local noticed=false
+            if needSight then pcall(function() noticed=(z:getTarget()==p) end) end
+            near14[#near14+1]={pid=p:getOnlineID(),x=pp.x,y=pp.y,z=pp.z,sees=noticed}
+        end
         if d<=90 then near90[#near90+1]=p:getOnlineID() end
     end)
     D.zref[id]=z

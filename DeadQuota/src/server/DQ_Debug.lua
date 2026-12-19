@@ -9,6 +9,7 @@ local function isAdmin(p)
     return lvl~=nil and lvl~="" and string.lower(lvl)~="none"
 end
 
+local SOLID_SPRITE={}
 local function prop(a,tag,sprite)
     local q=D.square(a)
     if not q then return end
@@ -20,6 +21,8 @@ local function prop(a,tag,sprite)
     o:getModData().dqTag=tag
     q:AddTileObject(o)
     o:transmitCompleteItemToClients()
+    local S=D.Config.sprites
+    if sprite~=S.patch and sprite~=S.coreBurned then D.block(q,tag) end
     return true
 end
 
@@ -131,7 +134,7 @@ function D.actions.DebugClear(p,a,s)
         if q then
             for i=q:getObjects():size()-1,0,-1 do
                 local o=q:getObjects():get(i)
-                local tag=o:getModData().dqTag
+                local tag=o:getModData().dqTag or o:getModData().dqBlock
                 if tag and string.sub(tag,1,6)=="DQ_Dbg" then
                     pcall(function() q:transmitRemoveItemFromSquare(o) q:RemoveTileObject(o) end)
                     n=n+1
@@ -158,11 +161,11 @@ function D.actions.DebugLog(p,a)
     D.send(p,"DebugLog",{lines=out})
 end
 
--- DebugDate: jump an existing world to November 12 (same as the DeadQuota sandbox preset start date)
+-- DebugDate: jump an existing world to December 12 (the DeadQuota sandbox preset starts in December)
 function D.actions.DebugDate(p,a)
     if not isAdmin(p) then return end
-    local ok,err=pcall(function() local t=getGameTime() t:setMonth(10) t:setDay(11) end)
-    local msg=ok and "date set: November 12 (experimental in MP, check the clock)" or ("date FAILED "..tostring(err))
+    local ok,err=pcall(function() local t=getGameTime() t:setMonth(11) t:setDay(11) end)
+    local msg=ok and "date set: December 12 (experimental in MP, check the clock)" or ("date FAILED "..tostring(err))
     D.log("debug",msg)
     D.alert("DQ: "..msg,p,nil,"debug-date")
 end

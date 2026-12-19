@@ -213,7 +213,8 @@ def run(name, steps, init_state):
         rec = dict(st)
         if st["op"] == "dispatch":
             ok = core.dispatch(core, st["type"], to_lua(lua, st["payload"]))
-            rec["expect"] = {"ok": bool(ok), "commands": poll()}
+            if isinstance(ok, tuple): ok = ok[0]          # lupa unpacks multiple returns: dispatch returns (false, "unknown event ...")
+            rec["expect"] = {"ok": ok is True, "commands": poll()}
         elif st["op"] == "tick":
             core.tick(core, st["dt"], to_lua(lua, st["snapshot"]))
             rec["expect"] = {"commands": poll()}

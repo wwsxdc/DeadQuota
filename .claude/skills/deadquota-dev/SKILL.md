@@ -62,7 +62,7 @@ F10 panel -> pick a sound -> Vol/Min/Max buttons (3D and head volume are live) -
 - Server log: panel "Log: server" or `~/Zomboid/mod_storage/deadquota/DeadQuota_server_*.log`.
 
 ## Test world (ready-made)
-Server profile `dq04` in `~/Zomboid/Server/` (mods=DeadQuota, preset settings: Nov 1 09:00, 15-minute days, cold, no power/water; spawn region Rosewood only). Host menu -> pick `dq04`; do not change sandbox. Step-by-step test script: see `DeadQuota/TEST.md`.
+Server profile `dq04` in `~/Zomboid/Server/` (mods=DeadQuota, preset settings: Dec 1 09:00, 15-minute days, cold, no power/water; spawn region Rosewood only). Host menu -> pick `dq04`; do not change sandbox. Step-by-step test script: see `DeadQuota/TEST.md`.
 
 ## Guardrails from the TZ (keep)
 Server-authoritative (clients: UI, sound, lights, intents). No `zombie:getModData()` for synced state. No zombie-list loops in `OnTick`. Zombie cap < 90 before any spawn. No lore/notes. Client ambient sounds never call `addSound()`.

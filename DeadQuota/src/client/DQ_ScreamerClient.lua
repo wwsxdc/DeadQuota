@@ -84,10 +84,14 @@ Events.OnZombieUpdate.Add(D.guard("DQ_ScreamerClient.aura",function(z)
         if not aura[z] then aura[z]={} end
         return
     end
-    if s and s>=60 then return end
+    local id=z:getOnlineID()
+    if s and s>=600 and not entries[id] then return end
     local found=false
     pcall(function()
-        if z:getOutfitName()=="DQ_Screamer" then found=true
+        -- the server tells nearby clients about every screamer (ScreamerUpdate): the reliable signal; outfit / inventory are not
+        -- always visible on a remote client of a dedicated server
+        if id>=0 and entries[id] then found=true
+        elseif z:getOutfitName()=="DQ_Screamer" then found=true
         else found=z:getInventory():containsTypeRecurse("ScreamerBack") end
     end)
     if found then seen[z]=true aura[z]={} D.log("aura.on","zombie "..tostring(z:getOnlineID()))

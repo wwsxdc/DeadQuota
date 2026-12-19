@@ -22,7 +22,9 @@ p.x=0 D.openStep(s,real+10) assert(not s.opening and not c.opened)
 p.x=c.x
 local role=D.role
 D.role=function() return "medic" end
-cmd(p,"OpenNightCrate",{crateId=c.id}) D.openStep(s,real+8)
+cmd(p,"OpenNightCrate",{crateId=c.id}) assert(s.opening==c.id)
+local early=real cmd(p,"OpenNightCrate",{crateId=c.id,finish=true}) assert(s.opening==c.id and not c.opened)   -- too early: refused
+real=real+9 cmd(p,"OpenNightCrate",{crateId=c.id,finish=true})
 assert(c.opened)
 local i=p.c:getFirstTypeRecurse("DeadQuota.BioSample")
 assert(i and i.md.dqExpireHour==6)

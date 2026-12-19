@@ -96,18 +96,34 @@ function A.intro()
     A.introPanel=w
     scene("intro")
 end
-Events.OnNewGame.Add(D.guard("DQ_Atmosphere.OnNewGame",function() A.introPanel=nil A.intro() end))
+-- The intro starts when the world is really on screen (first synced tick after joining), not at OnNewGame: in multiplayer the
+-- loading screen takes longer than the whole intro, so it used to run behind it. Once per join.
+local introPending=true
+Events.OnNewGame.Add(D.guard("DQ_Atmosphere.OnNewGame",function() introPending=true end))
+Events.OnTick.Add(D.guard("DQ_Atmosphere.introStart",function()
+    if not introPending then return end
+    local p=getPlayer()
+    if p and not p:isDead() and D.client and D.client.ready then
+        introPending=false
+        A.introPanel=nil
+        A.intro()
+    end
+end))
+Events.OnDisconnect.Add(function() introPending=true end)
 
 -- ===== HUD strip: STERILIZATION | QUOTA | OUTBREAKS =====
 Events.OnPostUIDraw.Add(D.guard("DQ_Atmosphere.hud",function()
     local s=D.client
     local p=getPlayer()
+    if not D.Config.hud.strip then return end
     if not p or not s.ready or p:isDead() or not s.finish then return end
     local left=math.max(0,s.finish-D.now())
     local days=math.floor(left/24) local hours=math.floor(left%24)
     local out=0
     for j=1,#D.Config.sites do if not s["burn"..j] then out=out+1 end end
-    local msg=string.format("СТЕРИЛИЗАЦИЯ: %02dд %02dч | КВОТА: %d/%d | ОЧАГИ: %d",days,hours,s.quotaProgress or 0,s.quotaTarget or 0,out)
+    -- no "%d" inside the Cyrillic literal: build.py turns such literals into getText keys, and getText on a text containing "%02d"
+    -- logs a Translator exception on every call (every frame)
+    local msg="СТЕРИЛИЗАЦИЯ: "..string.format("%02d",days).."д "..string.format("%02d",hours).."ч | КВОТА: "..(s.quotaProgress or 0).."/"..(s.quotaTarget or 0).." | ОЧАГИ: "..out
     getTextManager():DrawStringCentre(UIFont.Small,getCore():getScreenWidth()/2,6,msg,0.62,0.9,0.62,0.85)
 end))
 

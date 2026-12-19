@@ -6,8 +6,8 @@ local W={}
 --        scout=bool, desat=float|false, cloud=float|false}
 function W.compute(inp)
     local h=inp.hour local n=U.night(h) local phase=inp.phase or 1
-    local fog=({0,0.12,0.48,0.76})[phase]
-    if n then fog=math.max(fog,0.64)
+    local fog=({0.30,0.38,0.52,0.76})[phase]      -- always some haze, thicker as sterilization nears
+    if n then fog=math.max(fog,0.78)
     elseif phase==2 and (h<8 or h>=18) then fog=0.46 end
     for j,d in pairs(inp.dists or {}) do
         if not (inp.burn and inp.burn[j]) and d<=({44,66,430})[(inp.heat and inp.heat[j]) or 1] then fog=math.max(fog,0.88) end

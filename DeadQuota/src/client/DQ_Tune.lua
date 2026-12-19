@@ -36,8 +36,25 @@ function D.tuneReset(name) D.tune[name]=nil end
 function D.volMult(name)
     local t=D.tune[name] or D.tune[baseName(name)]
     local e=D.soundEntry(name) or D.soundEntry(baseName(name))
-    if t and e and e.vol and e.vol>0 then return t.vol/e.vol end
+    local m=1
+    if t and e and e.vol and e.vol>0 then m=t.vol/e.vol end
+    return m*D.masterVol()
+end
+
+-- "DeadQuota volume" slider in the game's Options -> Mods (0..100 %, default 100): scales every DeadQuota sound that goes through a
+-- scene/emitter (UI clicks played through the sound manager cannot be scaled, they are quiet anyway)
+function D.masterVol()
+    local ok,v=pcall(function()
+        local o=PZAPI and PZAPI.ModOptions and PZAPI.ModOptions:getOptions("DeadQuota")
+        local x=o and o:getOption("volume")
+        return x and x:getValue()
+    end)
+    if ok and type(v)=="number" then return math.max(0,math.min(v,100))/100 end
     return 1
+end
+if PZAPI and PZAPI.ModOptions and PZAPI.ModOptions.create then
+    local opts=PZAPI.ModOptions:create("DeadQuota","DeadQuota")
+    opts:addSlider("volume","DeadQuota sound volume",0,100,5,100,"Scales all DeadQuota sounds (scenes, ambience, alarms). 100 = as designed.")
 end
 
 function D.tuneSave()

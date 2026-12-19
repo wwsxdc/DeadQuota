@@ -9,6 +9,7 @@ function z:getSquare() return true end
 function z:isKnockedDown() return self.down end
 function z:isOnFloor() return false end
 function z:CanSee() return true end
+function z:getTarget() return b end   -- the zombie has noticed player b
 function z:doZombieSpeed(n) self.speed=n end
 function z:setUseless(v) self.frozen=v end
 hour=23
@@ -25,5 +26,7 @@ D.screamStep(s,6) assert(e.state=="cooldown")
 D.screamStep(s,30.5) assert(e.state=="idle")
 D.clearScream()
 for i=1,90 do zombies[i]=z end
-assert(not D.spawn({x=13,y=13,z=0},s.fob,true))
+assert(not D.spawn({x=13,y=13,z=0},s.fob,false))      -- normal cap 90
+for i=91,120 do zombies[i]=z end
+assert(not D.spawn({x=13,y=13,z=0},s.fob,true))       -- a screamer may go a little over, but not past 120
 zombies=list()

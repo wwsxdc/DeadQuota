@@ -168,10 +168,15 @@ function Win:createChildren()
     local function tune(key,delta)
         local s=self:selected()
         if not (s and s.name) then self:setStatus("select a sound (List: SOUNDS)",true) return end
+        -- volume is edited as a multiplier of the baked (vanilla-matched) level: 1.00 = as shipped
+        if key=="vol" then
+            local e=D.soundEntry(s.name)
+            delta=delta*((e and e.vol and e.vol>0) and e.vol or 1)
+        end
         D.tuneSet(s.name,key,D.tuneGet(s.name)[key]+delta)
     end
-    btn(x,y0+172,100,"Vol -0.05",function() tune("vol",-0.05) end)
-    btn(x+106,y0+172,100,"Vol +0.05",function() tune("vol",0.05) end)
+    btn(x,y0+172,100,"Vol x -0.05",function() tune("vol",-0.05) end)
+    btn(x+106,y0+172,100,"Vol x +0.05",function() tune("vol",0.05) end)
     btn(x+212,y0+172,100,"Min -2",function() tune("dmin",-2) end)
     btn(x+318,y0+172,108,"Min +2",function() tune("dmin",2) end)
     btn(x,y0+200,100,"Max -5",function() tune("dmax",-5) end)
@@ -190,7 +195,7 @@ function Win:createChildren()
     -- world preset / vanilla ambience (birds, music)
     btn(x,y0+256,100,"World ON",function() D.World.enabled=true D.log("world","enabled") self:setStatus("desaturation/overcast ON",false) end)
     btn(x+106,y0+256,100,"World OFF",function() D.World.enabled=false D.log("world","disabled") self:setStatus("desaturation/overcast OFF",false) end)
-    btn(x+212,y0+256,100,"Date Nov 12",function() D.request("DebugDate",{}) end)
+    btn(x+212,y0+256,100,"Date Dec 12",function() D.request("DebugDate",{}) end)
     btn(x+318,y0+256,108,"Weather info",function()
         local cm=getClimateManager()
         local ok,msg=pcall(function() return string.format("fog=%.2f cloud=%.2f desat=%.2f temp=%.1f season=%s",cm:getFogIntensity(),cm:getCloudIntensity(),cm:getClimateFloat(ClimateManager.FLOAT_DESATURATION):getFinalValue(),cm:getTemperature(),tostring(cm:getSeasonName())) end)
@@ -221,6 +226,13 @@ function Win:createChildren()
         self.autoBtn:setTitle("Game-triggered sounds: "..(D.Audio.enabled and "ON" or "OFF"))
         D.log("audio","enabled="..tostring(D.Audio.enabled))
     end)
+    -- admin flags that silently disable collisions and head sounds: show them, one click switches them all off
+    btn(x+288,y0+368,138,"Admin flags OFF",function()
+        local p=getPlayer()
+        pcall(function() p:setNoClip(false) p:setGhostMode(false) p:setInvisible(false) p:setGodMod(false) end)
+        pcall(function() sendPlayerExtraInfo(p) end)
+        self:setStatus("noclip / ghost / invisible / god mode switched OFF",false)
+    end)
     btn(x,y0+368,138,"Profile ON/OFF",function()
         if D.prof.on then D.prof.stop() self:setStatus("profile stopped",false) else D.prof.start() self:setStatus("profiling (client+server)... play, then dump",false) end
         D.request("DebugProf",{on=D.prof.on})
@@ -234,7 +246,7 @@ function Win:createChildren()
     btn(x,y0+312-0,138,"Live screamer",function() D.request("DebugLiveScreamer",{}) end)
     btn(x+144,y0+284,138,"+1000 credits",function() D.request("DebugCredits",{amount=1000}) end)
     btn(x+288,y0+284,138,"Time 20:55",function() D.request("DebugTime",{hour=20.92}) end)
-    self.logList=ISScrollingListBox:new(x,y0+414,426,self.height-y0-414-8)
+    self.logList=ISScrollingListBox:new(x,y0+452,426,self.height-y0-452-8)
     self.logList:initialise() self.logList:instantiate()
     self.logList.itemheight=17 self.logList.font=UIFont.Small self.logList.drawBorder=true
     self:addChild(self.logList)
@@ -254,15 +266,24 @@ function Win:prerender()
     local th=self:titleBarHeight()
     local y0=th+6
     self:drawText(self.scenes and "Scenes (select, Play SCENE)" or "Sounds (select, then Play)",10,y0+2,0.8,0.85,0.9,1,UIFont.Small)
+    do
+        local p=getPlayer()
+        local f={}
+        pcall(function() f={nc=p:isNoClip(),gh=p:isGhostMode(),inv=p:isInvisible(),god=p:isGodMod()} end)
+        local bad=f.nc or f.gh or f.inv
+        self:drawText(string.format("noclip=%s  ghost=%s  invisible=%s  god=%s%s",tostring(f.nc),tostring(f.gh),tostring(f.inv),tostring(f.god),bad and "   <- no collisions / head sounds" or ""),348,y0+2,bad and 1 or 0.6,bad and 0.55 or 0.8,bad and 0.3 or 0.6,1,UIFont.Small)
+    end
     self:drawText("3D test distance: "..self.dist.." tiles",348,y0+398,0.9,0.85,0.5,1,UIFont.Small)
     local sel=self:selected()
     if sel and sel.name then
         local t=D.tuneGet(sel.name)
         local changed=D.tune[sel.name]~=nil
-        self:drawText(string.format("%s: vol %.2f  range %d-%d%s%s",sel.name,t.vol,t.dmin,t.dmax,changed and "  (tuned)" or "",(sel.d3 and "  [world sound]" or "  [head sound]").."  vol is live"),348,y0+412,changed and 1 or 0.7,changed and 0.85 or 0.8,0.5,1,UIFont.Small)
+        local e=D.soundEntry(sel.name)
+        local mult=(e and e.vol and e.vol>0) and t.vol/e.vol or 1
+        self:drawText(string.format("%s: vol x%.2f (baked %.2f)  range %d-%d%s%s",sel.name,mult,e and e.vol or 1,t.dmin,t.dmax,changed and "  (tuned)" or "",(sel.d3 and "  [world sound]" or "  [head sound]").."  vol is live"),348,y0+412,changed and 1 or 0.7,changed and 0.85 or 0.8,0.5,1,UIFont.Small)
     end
     local c=self.statusBad and C.bad or C.ok
-    self:drawText(self.status or "F10 panel, F9 spawn all",348,y0+426,c.r,c.g,c.b,1,UIFont.Small)
+    self:drawText(self.status or "F10 panel, F9 spawn all",348,y0+430,c.r,c.g,c.b,1,UIFont.Small)
     self:drawText("Log: "..self.mode.." ("..(self.logCount or 0)..")",348+160,y0+232,0.7,0.75,0.8,1,UIFont.Small)
     local s=self:selected()
     if s and s.name then

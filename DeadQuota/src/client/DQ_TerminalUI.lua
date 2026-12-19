@@ -1,4 +1,5 @@
 require "DQ_Navigation"
+require "DQ_OpenAction"
 require "ISUI/ISPanel"
 require "ISUI/ISButton"
 local D=DQ
@@ -148,7 +149,7 @@ Events.OnFillWorldObjectContextMenu.Add(D.guard("DQ_TerminalUI.OnFillWorldObject
         end
         for j,b in ipairs(D.Config.sites) do
             if D.near(p,b,6) and not s["burn"..j] then
-                if s.rig==j and s.jam then menu:addOption("Перезапустить термит / 5 с",nil,function() send("FixThermite") end)
+                if s.rig==j and s.jam then menu:addOption("Перезапустить термит / 5 с",nil,function() ISTimedActionQueue.add(DQFixAction:new(p,{x=b.x,y=b.y,z=0})) end)
                 elseif not s.rig then menu:addOption("Установить термит",nil,function(_,id) send("PlaceThermite",{id=id}) end,j) end
             end
         end
@@ -156,12 +157,21 @@ Events.OnFillWorldObjectContextMenu.Add(D.guard("DQ_TerminalUI.OnFillWorldObject
         local sub=ISContextMenu:getNew(menu)
         menu:addSubMenu(opt,sub)
         for _,v in ipairs(D.routes) do
-            sub:addOption(v.name.." / "..D.bearing(D.pos(p),v).." / "..D.status(v),nil,function(_,id) D.track=id end,v.id)
+            -- direction and distance only with the Field GPS in a hand; without it the menu lists the targets and their state
+            local where=(D.gpsHeld and D.gpsHeld(p)) and (" / "..D.bearing(D.pos(p),v)) or ""
+            sub:addOption(v.name..where.." / "..D.status(v),nil,function(_,id) D.track=id end,v.id)
             if D.near(p,v,3) then
                 if v.drop and v.landed then
                     menu:addOption("Забрать груз / "..v.name,nil,function(_,id) send("Claim",{id=id}) end,v.id)
                 elseif v.night and not v.approx then
-                    menu:addOption("Вскрыть / "..v.name,nil,function(_,id) send("OpenNightCrate",{crateId=id}) end,v.id)
+                    menu:addOption("Вскрыть / "..v.name,nil,function(_,id)
+                        local dur,loud=D.crateMode(p)
+                        if dur then
+                            ISTimedActionQueue.add(DQOpenCrateAction:new(p,id,{x=v.x,y=v.y,z=v.z or 0},dur,loud))
+                        else
+                            send("OpenNightCrate",{crateId=id})   -- no tool: the server answers "need a crowbar or a cutter"
+                        end
+                    end,v.id)
                 end
             end
         end

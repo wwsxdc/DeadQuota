@@ -13,19 +13,21 @@ local function find(q,tag)
     end
 end
 
-local function put(a,tag,sprite)
+local function put(a,tag,sprite,solid)
     local q=D.square(a)
     if not q then return end
-    if find(q,tag) then return true end
+    if find(q,tag) then if solid then D.block(q,tag) end return true end
     local o=IsoObject.new(q,sprite,tag)
     o:getModData().dqTag=tag
     q:AddTileObject(o)
     o:transmitCompleteItemToClients()
+    if solid then D.block(q,tag) end
     return true
 end
 
 local function remove(a,tag)
     local q=D.square(a)
+    if q then D.unblock(q,tag) end
     local o=q and find(q,tag)
     if o then pcall(function() q:transmitRemoveItemFromSquare(o) q:RemoveTileObject(o) end) end
 end
@@ -49,11 +51,11 @@ function D.siteProps(s)
                 put(c,"DQ_SiteBurned"..j,S.coreBurned)
                 for i=1,12 do remove(patchSpot(b,i,12),"DQ_SitePatch"..j.."_"..i) end
             else
-                put(c,"DQ_SiteCore"..j,S.core)
+                put(c,"DQ_SiteCore"..j,S.core,true)
                 for i=1,n do put(patchSpot(b,i,n),"DQ_SitePatch"..j.."_"..i,S.patch) end
             end
             local rigAt={x=b.x+1,y=b.y,z=0}
-            if s.rig==j then put(rigAt,"DQ_SiteRig"..j,S.rig) else remove(rigAt,"DQ_SiteRig"..j) end
+            if s.rig==j then put(rigAt,"DQ_SiteRig"..j,S.rig,true) else remove(rigAt,"DQ_SiteRig"..j) end
         end
     end
 end
