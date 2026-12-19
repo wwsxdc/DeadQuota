@@ -9,34 +9,8 @@ function D.free(a)
     return q and q:getFloor() and q:isFree(false) and q:isOutside()
 end
 
--- Loose-PNG props have no tile flags, so the engine lets players walk through them. An invisible IsoThumpable that blocks the whole
--- square (the way player-built crates do) gives the prop its collision: not thumpable by zombies, not dismantlable, no sprite drawn.
-function D.block(q,key)
-    if not q or not key then return end
-    local list=q:getObjects()
-    for i=0,list:size()-1 do
-        if list:get(i):getModData().dqBlock==key then return true end
-    end
-    local ok,err=pcall(function()
-        -- same recipe as vanilla server/Camping/camping_tent.lua and Map/MapObjects/MOLampOnPillar.lua (5-argument constructor, AddSpecialObject)
-        local t=IsoThumpable.new(getCell(),q,D.Config.sprites.blank,false,{})
-        t:setName("DQ_Block")
-        t:setCanPassThrough(false)
-        t:setCanBarricade(false)
-        t:setBlockAllTheSquare(true)
-        t:setIsThumpable(false)       -- zombies do not attack it
-        t:setIsDismantable(false)
-        t:setMaxHealth(100000) t:setHealth(100000)
-        t:getModData().dqBlock=key
-        q:AddSpecialObject(t)
-        t:transmitCompleteItemToClients()
-    end)
-    if not ok then D.log("block.fail",key.." "..tostring(err)) return false end
-    local note=""
-    pcall(function() note=" special="..q:getSpecialObjects():size() end)      -- (isBlockedTo is NOT a valid check: it ignores block-all thumpables)
-    D.log("block",key.." "..q:getX()..","..q:getY()..note)
-    return true
-end
+require "DQ_Collision"
+-- Remove invisible blockers from pre-0.5 saves.
 function D.unblock(q,key)
     if not q then return end
     local list=q:getObjects()
@@ -52,10 +26,10 @@ function D.container(a,tag,terminal)
     local list=q:getObjects()
     for i=0,list:size()-1 do
         local o=list:get(i)
-        if o:getModData().dqTag==tag then return o:getContainer() end
+        if o:getModData().dqTag==tag then return o:getContainer() or terminal end
     end
     if not D.free(a) then return end
-    local o=IsoObject.new(q,terminal and D.Config.sprites.terminal or D.Config.sprites.pod,tag)
+    local o=D.newProp(q,terminal and D.Config.sprites.terminal or D.Config.sprites.pod,tag)
     o:getModData().dqTag=tag
     local c
     if not terminal then
@@ -64,9 +38,7 @@ function D.container(a,tag,terminal)
         c:setExplored(true)
         o:setContainer(c)
     end
-    q:AddTileObject(o)
-    o:transmitCompleteItemToClients()
-    D.block(q,tag)
+    D.publishProp(q,o)
     return c or true
 end
 
@@ -106,6 +78,7 @@ function A.SubmitContainer(p,a,s)
     local ops={}
     D.each(c:getItems(),function(i)
         local kind=i:getFullType()
+        if D.starter(i) then return end
         local v=D.Config.prices[kind]
         local fresh=true
         local key=tostring(i:getID())
@@ -138,33 +111,29 @@ function A.BuySupply(p,a,s)
     local id=a.itemId
     local shop=D.Config.Shop[id]
     if not shop or not D.near(p,s.fob,5) then return end
-    if s.credits<shop.price then return D.alert("Недостаточно кредитов",p,nil,"insufficient") end
-    if (id==8 and s.jammerActiveTonight) or (id==9 and s.radarUpgraded) then return end
+    local function reject(msg) D.alert(msg,p,nil,"shop-error") end
+    if s.credits<shop.price then return reject("Недостаточно кредитов") end
+    local used=D.field().used
+    local key=tostring(id)
+    if shop.limit and (used[key] or 0)>=shop.limit then return reject("Лимит до 06:00 исчерпан") end
     if shop.upgrade then
-        if s[shop.upgrade] then return end
+        if s[shop.upgrade] or shop.upgrade=="fast" then return end
         D.patch{D.P.set(shop.upgrade,true)}
     else
-        local spot
-        for j=1,80 do
-            local b=D.point(s.fob,15,25)
-            local ok=D.free(b)
-            for _,c in ipairs(s.drops) do if D.dist(c,b)<3 then ok=false end end
-            if ok then spot=b break end
-        end
-        if not spot then return D.alert("Нет площадки для груза",p,nil,"no-site") end
-        if #s.drops>=8 then return D.alert("Сначала заберите предыдущие грузы",p) end
+        local c=D.findPod(s.pod)
+        if not c then return reject("Нет приёмного ящика") end
+        local batch={}
         for _,kind in ipairs(shop.items) do
-            local item
-            if instanceItem then item=instanceItem(kind) else item=InventoryItemFactory.CreateItem(kind) end
-            if not item then return D.alert("Не найден "..kind,p,nil,"missing="..kind) end
-
+            local i=D.makeItem(kind)
+            if not i then return reject("Нет товара") end
+            i:getModData().DQ_Bought=true
+            if kind=="DeadQuota.Jammer" then i:getModData().dqCharged=true end
+            table.insert(batch,i)
         end
-        spot.id=s.serial+1 spot.kind=id spot.due=D.sec()+(s.fast and 8 or D.Config.flight)
-        spot.landed=false spot.cursor=1
-        D.patch{D.P.add("serial",1),D.P.push("drops",spot)}
-        D.log("dispatch",spot.id.." item="..id.." x="..spot.x.." y="..spot.y)
-        D.alert("Груз в пути. Следуйте указателю",nil,nil,"dispatch")
+        if not D.stock(c,batch) then return reject("Освободите место в ящике") end
+        if shop.limit then used[key]=(used[key] or 0)+1 end
     end
+    D.alert(shop.upgrade and "Улучшение установлено" or "Заказ в приёмном ящике",p,nil,"shop-ok")
     D.patch{D.P.add("credits",-shop.price)}
     D.log("purchase","item="..id.." cost="..shop.price)
     D.sync()
@@ -183,11 +152,9 @@ end
 local function placeDrop(c)
     local o,q=dropObject(c)
     if o or not q then return end
-    o=IsoObject.new(q,D.Config.sprites.night,"DQ_Drop")
+    o=D.newProp(q,D.Config.sprites.night,"DQ_Drop")
     o:getModData().dqDrop=c.id
-    q:AddTileObject(o)
-    o:transmitCompleteItemToClients()
-    D.block(q,"drop:"..c.id)
+    D.publishProp(q,o)
 end
 local function removeDrop(c)
     local o,q=dropObject(c)

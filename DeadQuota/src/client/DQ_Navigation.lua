@@ -13,6 +13,7 @@ function D.handlers.NightSignal(a)
     end
 end
 
+D.poiNames={"Маяк отряда","Военный конвой","Карантинный пост"}
 function D.targets(s)
     routes={} D.routes=routes
     if not s.ready then D.track=nil exact={} return end
@@ -31,6 +32,9 @@ function D.targets(s)
     end
     D.latest=prev
 
+    for j=1,s.poiCount or 0 do
+        add({id=s["pid"..j],name=D.poiNames[s["pk"..j]],x=s["px"..j],y=s["py"..j],z=0,approx=true,poi=true})
+    end
     local keep={}
     for j=1,s.nightCrates or 0 do
         if not s["open"..j] then

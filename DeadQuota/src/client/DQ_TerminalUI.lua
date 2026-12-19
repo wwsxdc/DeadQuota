@@ -12,104 +12,210 @@ local function submit()
     if s.ready then send("SubmitContainer",{x=s.x+1,y=s.y,z=s.z}) end
 end
 
-local pages={{11,12,13,14,1,15,4,5,6},{2,3,7,8,10,16,17,18,9}}
-local icons={[3]="Stimulant",[7]="Suppressor",[8]="Jammer",[9]="BlackBox",[10]="Serum",[12]="SilentCutter",[13]="HotwireKit",[16]="ThermiteRig",[17]="Chute",[18]="BioSample"}
-local details={"Три полные канистры","Коробка 9 мм","Бинт, игла, антибиотики и 3 стимулятора","Аккумулятор, ключ, отвёртка и 2 скотча","Будильник шумит при приземлении","Фонарь и батарейка","Гасит эффект переклички","После получения включите на базе","Координаты без погрешности","Снимает заражение","Батончик, шоколад, вода","Тихое вскрытие за 4 секунды","Одно применение за рулём","Лом и бита","Маска и два фильтра","20 кг / установите в центре очага","Постоянно / все следующие заказы","Разово +2 ч каждому свежему образцу"}
-local phases={"Чистое окно","Смена фронта","Кризис сектора","Стерилизация"}
-function Panel:createChildren()
-    ISPanel.createChildren(self)
-    local function button(x,y,w,h,title,fn)
-        local b=ISButton:new(x,y,w,h,title,self,fn)
-        b:initialise()
-        b:setSound("activate","DQ_TerminalClick")   -- replaces the vanilla UIActivateButton click
-        b.backgroundColor={r=0.075,g=0.18,b=0.19,a=1}
-        b.backgroundColorMouseOver={r=0.10,g=0.36,b=0.34,a=1}
-        b.borderColor={r=0.23,g=0.53,b=0.49,a=0.65}
-        self:addChild(b)
-        return b
+local green={0.4,0.85,0.45}
+local amber={0.85,0.62,0.22}
+local red={0.8,0.25,0.25}
+local muted={0.46,0.63,0.49}
+local tabs={"СВОДКА / КВОТА","СНАБЖЕНИЕ","СДАЧА ГРУЗА","РАЗВЕДКА"}
+local cats={"Вода / Еда","Медицина","Оперативное","Инструменты","Оружие"}
+local catalog={{},{},{},{},{}}
+for id,v in ipairs(D.Config.Shop) do
+    if v.upgrade~="fast" then table.insert(catalog[v.category],id) end
+end
+local function sound(name)
+    if D.Audio.enabled then getSoundManager():playUISound(name) end
+end
+local function pod(s)
+    local q=D.square({x=s.x+1,y=s.y,z=s.z})
+    if not q then return end
+    local objs=q:getObjects()
+    for j=0,objs:size()-1 do
+        local o=objs:get(j)
+        if o:getName()=="DQ_Pod" or o:getModData().dqTag=="DQ_Pod" then return o:getContainer() end
     end
-    self.page=1
-    button(822,13,32,28,"X",function() self:removeFromUIManager() D.panel=nil end)
-    self.submit=button(20,196,160,32,"Сдать груз",submit)
-    self.early=button(188,196,204,32,"Закрыть досрочно",function() send("CloseCycleEarly") end)
-    self.jam=button(20,490,372,31,"Включить глушилку до рассвета",function() send("ActivateJammer") end)
-    self.beacon=button(20,529,372,31,"Включить маяк",function() send("StartExtraction") end)
-    self.tabs={}
-    for j,title in ipairs({"Снаряжение","Бой и улучшения"}) do
-        local k=j
-        self.tabs[k]=button(432+(k-1)*214,64,207,31,title,function() self.page=k end)
+end
+function Panel:close()
+    self:removeFromUIManager()
+    D.panel=nil
+end
+function Panel:onMouseDown(x,y)
+    for _,h in ipairs(self.hits) do
+        if x>=h.x and x<h.x+h.w and y>=h.y and y<h.y+h.h then
+            if h.disabled or (D.client.surge and h.y>50) then sound("DQ_SampleSpoiled") return true end
+            sound("DQ_TerminalClick")
+            h.action()
+            return true
+        end
     end
-    self.shop={}
-    for i=1,9 do
-        local ix=i
-        self.shop[i]=button(777,111+(i-1)*48,72,33,"",function()
-            local id=pages[self.page][ix]
-            send(D.Config.Shop[id].upgrade and "BuyUpgrade" or "BuySupply",{itemId=id})
-        end)
+    return true
+end
+function Panel:onMouseWheel(delta)
+    if self.page==2 or self.page==3 then
+        self.offset=math.max(0,math.min(self.maxOffset or 0,self.offset+delta))
     end
+    return true
+end
+function Panel:line(x,y,t,c,font)
+    c=c or green
+    self:drawText(tostring(t),x,y,c[1],c[2],c[3],1,font or UIFont.Small)
+end
+function Panel:button(x,y,w,h,t,action,active,disabled,c)
+    local mx,my=self:getMouseX(),self:getMouseY()
+    local hover=mx>=x and mx<x+w and my>=y and my<y+h
+    local col=disabled and muted or c or green
+    self:drawRect(x,y,w,h,(active and 0.26 or hover and 0.16 or 0.045),col[1],col[2],col[3])
+    self:drawRectBorder(x,y,w,h,(hover or active) and 0.9 or 0.27,col[1],col[2],col[3])
+    self:line(x+8,y+math.floor((h-18)/2),t,col)
+    table.insert(self.hits,{x=x,y=y,w=w,h=h,action=action,disabled=disabled})
+end
+local preview={}
+local function card(id,v)
+    if not preview[id] then
+        local info={weight=0}
+        for _,k in ipairs(v.items) do
+            local item=D.makeItem(k)
+            if item then
+                info.tex=info.tex or item:getTex()
+                info.weight=info.weight+item:getUnequippedWeight()
+            end
+        end
+        info.tex=info.tex or D.icon("FieldGPS")
+        preview[id]=info
+    end
+    return preview[id]
+end
+function Panel:market(s)
+    for i,t in ipairs(cats) do
+        local j=i
+        self:button(205+110*(i-1),86,108,32,t,function() self.cat=j self.offset=0 self.selected=nil end,self.cat==j)
+    end
+    local ids=catalog[self.cat]
+    self.maxOffset=math.max(0,#ids-9)
+    self.selected=self.selected or ids[1]
+    for j=1,9 do
+        local id=ids[j+self.offset]
+        if id then
+            local v=D.Config.Shop[id]
+            local y=130+33*(j-1)
+            local sold=(v.limit and (s["used"..id] or 0)>=v.limit) or (v.upgrade and s[v.upgrade])
+            self:button(205,y,284,31,v.name,function() self.selected=id end,self.selected==id,false,sold and red or green)
+            self:line(426,y+6,sold and "--" or v.price.." CR",amber)
+        end
+    end
+    self:line(208,437,(self.offset+1).." - "..math.min(#ids,self.offset+9).." / "..#ids.."    [ ".."колесо мыши".." ]",muted)
+    local id=self.selected
+    local v=D.Config.Shop[id]
+    local info=card(id,v)
+    self:drawRectBorder(503,130,250,294,0.45,0.4,0.85,0.45)
+    if info.tex then self:drawTextureScaled(info.tex,595,145,64,64,1,1,1,1) end
+    self:line(520,219,v.name,green,UIFont.Medium)
+    self:line(520,251,v.desc,muted)
+    self:line(520,277,v.upgrade and "Модуль базы" or string.format("%.2f kg",info.weight))
+    local left=v.limit and v.limit-(s["used"..id] or 0)
+    self:line(520,302,left and "Лимит  ["..left.."/"..v.limit.."]    06:00" or "Без лимита",left==0 and red or green)
+    self:line(520,328,v.price.." CR",amber,UIFont.Medium)
+    local installed=v.upgrade and s[v.upgrade]
+    local missing=not v.upgrade and not pod(s)
+    self:button(519,370,218,38,installed and "УСТАНОВЛЕНО" or left==0 and "НЕТ В НАЛИЧИИ" or "[  ЗАКАЗАТЬ  ]",function()
+        send(v.upgrade and "BuyUpgrade" or "BuySupply",{itemId=id})
+    end,false,installed or missing or left==0 or s.credits<v.price,amber)
+    self:line(504,437,missing and "Ящик не найден" or s.credits<v.price and "Недостаточно кредитов" or "Доставка в ящик FOB",amber)
+end
+function Panel:cargo(s)
+    local c=pod(s)
+    self:line(211,95,"СКАНИРОВАНИЕ  //  DROP POD",green,UIFont.Medium)
+    if not c then self:line(211,151,"Ящик не найден",amber) return end
+    local total,rows=0,{}
+    D.each(c:getItems(),function(i)
+        local price=D.price(i)
+        if price and not (instanceof(i,"InventoryContainer") and i:getInventory():getItems():size()>0) then
+            table.insert(rows,{name=i:getDisplayName(),price=price})
+            total=total+price
+        end
+    end)
+    self.maxOffset=math.max(0,#rows-9)
+    self.offset=math.min(self.offset,self.maxOffset)
+    if total==0 then self:line(211,156,"Положите груз для квоты в ящик рядом с FOB",muted) end
+    for j=1,9 do
+        local row=rows[self.offset+j]
+        if row then
+            self:line(211,114+j*26,row.name)
+            self:line(665,114+j*26,"+"..row.price.." CR",amber)
+        end
+    end
+    self:line(211,371,"ИТОГО   "..#rows.."   /   +"..total.." CR",amber,UIFont.Medium)
+    self:button(210,409,314,40,"[  ПОДТВЕРДИТЬ СДАЧУ  ]",submit,false,total==0)
+end
+function Panel:summary(s)
+    self:line(211,90,"ЦИКЛ   "..s.cycle.." / 3      "..math.max(0,math.ceil(s.cycleEndHour-D.now())).." ч до конца цикла",green,UIFont.Medium)
+    self:drawRect(211,128,535,7,0.18,0.4,0.85,0.45)
+    self:drawRect(211,128,535*math.min(1,s.quotaProgress/math.max(1,s.quotaTarget)),7,0.91,0.4,0.85,0.45)
+    self:line(211,154,"Спецгруз   "..(D.names[s.requiredSpecial] or "не требуется").."    "..s.deliveredSpecialCount.."/"..s.requiredSpecialCount,amber)
+    self:line(211,182,"До стерилизации   "..math.max(0,math.ceil(s.finish-D.now())).." ч",amber)
+    for j,b in ipairs(D.Config.sites) do
+        local clear=s["burn"..j]
+        self:line(211,198+j*31,"ОЧАГ 0"..j.."       "..b.x.." / "..b.y.."       "..(clear and "Зачищен" or "Угроза "..s["heat"..j].." / 3"),clear and green or red)
+    end
+    self:line(211,302,s.jammerActiveTonight and "Глушилка включена" or "Крикуны активны с 21:00 до 06:00",muted)
+    self:line(211,333,s.won and "Эвакуация завершена" or s.beacon and "Удерживайте базу   "..s.remaining.." с" or "Для эвакуации выжгите оба очага",amber)
+    self:button(211,382,174,42,"Закрыть досрочно",function() send("CloseCycleEarly") end,false,s.cleared or s.beacon or s.quotaProgress<s.quotaTarget or s.deliveredSpecialCount<s.requiredSpecialCount)
+    self:button(391,382,172,42,"Включить глушилку",function() send("ActivateJammer") end,false,s.jammerActiveTonight)
+    self:button(569,382,174,42,"Включить маяк",function() send("StartExtraction") end,false,not s.burn1 or not s.burn2 or s.beacon)
+end
+function Panel:intel(s)
+    self:line(211,89,"ДНЕВНЫЕ ЦЕЛИ   //   07:00",amber,UIFont.Medium)
+    self:line(211,128,"Выберите квадрат для GPS. Координаты примерные.",muted)
+    for j=1,s.poiCount or 0 do
+        local id=s["pid"..j]
+        local t=string.format("%02d    %s    /    %.2f   %.2f",j,D.poiNames[s["pk"..j]],s["px"..j]/100,s["py"..j]/100)
+        self:button(211,110+j*55,532,46,t,function() D.track=id end,D.track==id)
+    end
+    self:line(211,403,"Маяк отряда слышен в радиусе 80 клеток.",green)
+    self:line(211,430,"Возьмите GPS в руку. Частые сигналы означают, что вы рядом.",muted)
 end
 function Panel:render()
+    self.hits={}
     local s=D.client
-    if not s.ready then return end
-    local function row(x,y,str,c,font)
-        local r,g,b=0.87,0.93,0.95
-        if c==1 then r,g,b=0.39,0.91,0.78 elseif c==2 then r,g,b=1,0.79,0.38 elseif c==3 then r,g,b=0.64,0.75,0.78 elseif c==4 then r,g,b=1,0.4,0.24 end
-        self:drawText(str,x,y,r,g,b,1,font or UIFont.Small)
+    if not s.ready or not getPlayer() or not D.near(getPlayer(),s,5) then self:close() return end
+    self:drawRectBorder(2,2,776,516,0.6,0.36,0.4,0.34)
+    self:drawRect(11,11,758,498,0.98,0.03,0.07,0.04)
+    self:drawRectBorder(10,10,760,500,0.55,0.3,0.45,0.3)
+    self:line(26,22,"FOB-09 // FIELD TERMINAL",green,UIFont.Medium)
+    self:line(307,26,s.surge and "SIGNAL LOST" or s.locked and "LOCKED" or "UPLINK: ONLINE",(s.surge or s.locked) and red or green)
+    self:line(464,25,s.credits.." CR",amber)
+    self:line(572,25,s.quotaProgress.." / "..s.quotaTarget)
+    self:button(705,19,49,29,"[ X ]",function() self:close() end)
+    self:drawRect(25,63,730,1,0.4,0.4,0.85,0.45)
+    if s.surge or s.locked then
+        for j=1,55 do self:drawRect(20,70+ZombRand(420),740,1+ZombRand(4),0.14,0.45,0.61,0.47) end
+        self:line(304,238,s.surge and "SIGNAL LOST" or "FOB LOCKED",red,UIFont.Large)
+        return
     end
-    self:drawRect(0,0,872,3,1,0.25,0.8,0.67)
-    self:drawRect(413,58,1,506,1,0.14,0.29,0.30)
-    row(20,16,"САНИТАР    /    FOB",1,UIFont.Medium)
-    local left=math.max(0,math.ceil(s.finish-D.now()))
-    row(256,16,"До стерилизации   "..math.floor(left/24).." д  "..(left%24).." ч",s.phase>=3 and 4 or 2,UIFont.Medium)
-    row(634,16,"Кредиты   "..s.credits,1,UIFont.Medium)
-    row(20,65,"ЦИКЛ    "..s.cycle.." / 3     "..phases[s.phase],1)
-    row(297,65,s.cleared and "Закрыт" or math.max(0,math.ceil(s.cycleEndHour-D.now())).." ч",2)
-    row(20,89,"Квота    "..s.quotaProgress.." / "..s.quotaTarget,2,UIFont.Medium)
-    self:drawRect(20,119,372,6,1,0.14,0.22,0.24)
-    self:drawRect(20,119,372*math.min(1,s.quotaProgress/s.quotaTarget),6,1,0.3,0.83,0.68)
-    row(20,137,"Спецгруз   "..(D.names[s.requiredSpecial] or "не требуется")..(s.requiredSpecial and "   "..s.deliveredSpecialCount.."/"..s.requiredSpecialCount or ""))
-    row(20,162,"Ящик   "..(s.x+1)..", "..s.y.."    /    Премия  +"..(D.Config.bases[s.cycle]/5),3)
-    local active=not s.locked and not s.won
-    self.submit:setEnable(active)
-    self.early:setEnable(active and not s.cleared and not s.beacon and s.quotaProgress>=s.quotaTarget and s.deliveredSpecialCount>=s.requiredSpecialCount)
-    row(20,245,"ОЧАГИ    /    Ночей с начала цикла  "..s.localNight.."    /    ПКМ",1)
-    for j,b in ipairs(D.Config.sites) do
-        row(20,248+j*23,j.."    "..b.x..", "..b.y.."     /     "..(s["burn"..j] and "Зачищен" or "Угроза "..s["heat"..j].." из 3"),s["burn"..j] and 1 or 2)
+    for i,t in ipairs(tabs) do
+        local j=i
+        self:button(24,86+55*(i-1),166,46,"[0"..i.."] "..t,function() self.page=j self.offset=0 end,self.page==j)
     end
-    row(20,332,"МУТАЦИИ    /    Сканирование каждые 6 ч",1)
-    for j,key in ipairs({"vehicle","melee","fire","firearm","blood"}) do
-        row(20+((j-1)%2)*196,358+math.floor((j-1)/2)*23,D.labels[key].."   "..(s[key] or 0),(s[key] or 0)>0 and 2 or 3)
-    end
-    row(20,438,s.locked and "НЕТ ОТКЛИКА. Терминал заблокирован" or s.fails>0 and "Аварийный маяк. Снабжение урезано" or s.jammerActiveTonight and "Глушилка включена" or "Крикуны активны с 21:00 до 06:00",s.fails>0 and 4 or 3)
-    row(20,462,s.won and "Эвакуация завершена" or s.beacon and "Удерживайте базу   "..s.remaining.." с" or "Для эвакуации выжгите оба очага",2)
-    self.jam:setEnable(active and not s.jammerActiveTonight)
-    self.beacon:setEnable(active and s.burn1 and s.burn2 and not s.beacon)
-    for j,b in ipairs(self.tabs) do b.backgroundColor.g=self.page==j and 0.39 or 0.16 end
-    for j,b in ipairs(self.shop) do
-        local id=pages[self.page][j]
-        local v=D.Config.Shop[id]
-        local y=106+(j-1)*48
-        local tex=D.icon(icons[id] or "Crate")
-        if tex then self:drawTextureScaled(tex,433,y+3,36,36,1,1,1,1) end
-        row(480,y,v.name,v.upgrade and 1 or 0)
-        row(480,y+19,details[id],3)
-        local installed=v.upgrade and s[v.upgrade]
-        b:setTitle(installed and "OK" or tostring(v.price))
-        b:setEnable(active and s.credits>=v.price and not installed and not (id==8 and s.jammerActiveTonight))
-    end
-    row(434,547,"Сброс за "..(s.fast and 8 or 25).." с    /    Улучшения действуют сразу",1)
+    self:line(30,404,"ROSEWOOD   /   KY",muted)
+    self:line(30,432,string.format("%.2f   %.2f",s.x/100,s.y/100),green)
+    if self.page==1 then self:summary(s) elseif self.page==2 then self:market(s) elseif self.page==3 then self:cargo(s) else self:intel(s) end
+    self:drawRect(25,466,730,1,0.4,0.4,0.85,0.45)
+    self:line(29,477,"ESC  /  ".."Выход",muted)
+    self:line(205,477,D.untilTime and D.sec()<D.untilTime and D.message or "DQ   //   FIELD LINK   0.5",amber)
+    for y=12,507,3 do self:drawRect(12,y,756,1,0.06,0,0,0) end
 end
-
 function D.openTerminal()
     send("RequestSync")
     if D.panel then return end
-    local w=Panel:new(math.max(0,(getCore():getScreenWidth()-872)/2),math.max(0,(getCore():getScreenHeight()-580)/2),872,580)
-    w.backgroundColor={r=0.03,g=0.07,b=0.07,a=0.97}
-    w.moveWithMouse=true
+    local w=Panel:new(math.max(0,(getCore():getScreenWidth()-780)/2),math.max(0,(getCore():getScreenHeight()-520)/2),780,520)
+    w.backgroundColor={r=0.08,g=0.09,b=0.08,a=0.96}
+    w.page=1 w.cat=1 w.offset=0 w.hits={}
     w:initialise()
     w:addToUIManager()
     D.panel=w
 end
+Events.OnKeyPressed.Add(function(key)
+    if D.panel and key==Keyboard.KEY_ESCAPE then D.panel:close() end
+end)
 
 Events.OnFillWorldObjectContextMenu.Add(D.guard("DQ_TerminalUI.OnFillWorldObjectContextMenu",function(index,menu,objects,test)
     if test or index~=0 then return end

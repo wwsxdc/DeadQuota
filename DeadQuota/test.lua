@@ -35,6 +35,15 @@ function obj(x,y)
  return o
 end
 IsoObject={new=function(q,s,n) local o=obj(q.x,q.y) function o:getName() return n end return o end}
+IsoThumpable={new=function(cell,q,s)
+ local o=obj(q.x,q.y) o.kind="IsoThumpable"
+ function o:setName(name) self.name=name end
+ function o:getName() return self.name end
+ for _,k in ipairs({"setBlockAllTheSquare","setCanPassThrough","setIsThumpable","setIsHoppable","setCanBarricade","setIsDismantable"}) do
+  o[k]=function(self,v) self[k.."Flag"]=v end
+ end
+ return o
+end}
 uid=0
 function instanceItem(k)
  uid=uid+1
@@ -66,6 +75,9 @@ function getCell()
  function q:isOutside() return true end
  function q:isFree() return #self.objects==0 end
  function q:AddTileObject(o) table.insert(self.objects,o) end
+ q.AddSpecialObject=q.AddTileObject
+ function q:RecalcProperties() end
+ function q:RecalcAllWithNeighbours() end
  world[k]=q
  end
  return world[k]

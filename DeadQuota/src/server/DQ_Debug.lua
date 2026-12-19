@@ -6,7 +6,7 @@ local D=DQ
 -- Commands (module DeadQuota): DebugSpawn{what=all|props|items|screamer}, DebugClear, DebugLog.
 local function isAdmin(p)
     local lvl=p.getAccessLevel and p:getAccessLevel() or nil
-    return lvl~=nil and lvl~="" and string.lower(lvl)~="none"
+    return lvl and string.lower(lvl)=="admin"
 end
 
 local SOLID_SPRITE={}
@@ -17,12 +17,7 @@ local function prop(a,tag,sprite)
     for i=0,list:size()-1 do
         if list:get(i):getModData().dqTag==tag then return true end
     end
-    local o=IsoObject.new(q,sprite,tag)
-    o:getModData().dqTag=tag
-    q:AddTileObject(o)
-    o:transmitCompleteItemToClients()
-    local S=D.Config.sprites
-    if sprite~=S.patch and sprite~=S.coreBurned then D.block(q,tag) end
+    D.publishProp(q,D.newProp(q,sprite,tag))
     return true
 end
 
@@ -60,7 +55,7 @@ local function spawnProps(p,ok,used)
         if made then
             table.insert(ok,names[i])
             local q=a and D.square(a)
-            if q then D.log("debug","solid "..names[i].."="..tostring(q:isSolid())) end
+            if q then D.log("debug","solid "..names[i].."="..tostring(q:isSolid() or q:isSolidTrans())) end
         else D.log("debug","no-room "..names[i]) end
     end
 end
@@ -171,6 +166,9 @@ function D.actions.DebugDate(p,a)
 end
 
 -- test helpers: credits for the terminal shop, and jump the clock close to a night start
+function D.actions.DebugResetLimits(p)
+    if isAdmin(p) then D.field().used={} D.sync() end
+end
 function D.actions.DebugCredits(p,a,s)
     if not isAdmin(p) then return end
     D.patch{D.P.add("credits",a.amount or 1000)}

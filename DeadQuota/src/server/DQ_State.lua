@@ -1,6 +1,7 @@
 if not isServer() then return end
 require "NPCs/DQ_Professions"
 require "DQ_Prof"
+require "DQ_Field"
 local D=DQ
 
 -- D.state() (read view of the backend-owned campaign State) lives in pz_adapter/DQ_Executor.lua
@@ -51,6 +52,7 @@ function D.sync(p)
         a["dx"..i]=c.x a["dy"..i]=c.y a["di"..i]=c.id a["dk"..i]=c.kind
         a["dt"..i]=math.max(0,c.due-D.sec()) a["land"..i]=c.landed
     end
+    D.fieldSync(a)
     D.send(p,"SyncState",a)
 end
 
@@ -66,6 +68,9 @@ local function minute()
     D.deadline(s,D.now())
     if s.failed then return end
     local h=D.hour()
+    local previous=ModData.getOrCreate("DeadQuota_Field").salesDay
+    if D.field().salesDay~=previous then D.sync() end
+    if D.poiStep then D.guard("poi",D.poiStep)(s) end
     if D.nightStep then D.guard("night",D.nightStep)(s,h) end
     if D.adaptStep then D.guard("adapt",D.adaptStep)(s,h) end
     if D.spawnStep then D.guard("spawn",D.spawnStep)(s,h) end

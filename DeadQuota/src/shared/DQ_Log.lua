@@ -53,5 +53,5 @@ function D.guard(label,fn)
         end
     end
 end
-D.log("startup","0.3.0")
+D.log("startup","0.5.0-local")
 return D

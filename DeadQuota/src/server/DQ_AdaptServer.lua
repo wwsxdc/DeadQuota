@@ -44,7 +44,7 @@ local function impact(z)
     local v=z:getNearVehicle()
     if not v or math.abs(v:getCurrentSpeedKmHour())<=15 or not D.near(v,D.pos(z),4) then return false end
     contact[id]=D.sec()+5
-    D.emit("VehicleImpact",{phase=D.state().phase,driver=D.role(v:getDriver())=="driver",engine=v:isEngineRunning() and true or false,vid=v:getId(),now_s=D.sec()})
+    D.emit("VehicleImpact",{phase=D.state().phase,driver=D.role(v:getDriver())=="engineer",engine=v:isEngineRunning() and true or false,vid=v:getId(),now_s=D.sec()})
     return true
 end
 Events.OnZombieDead.Add(D.guard("kill",function(z)

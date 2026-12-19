@@ -200,7 +200,7 @@ SCENARIOS = [
 # ---------- reference run (pure Lua core)
 def run(name, steps, init_state):
     lua = LuaRuntime(unpack_returned_tuples=True)
-    lua.execute('package.path="%s/src/shared/?.lua"' % str(ROOT))
+    lua.execute('package.path="%s/src/shared/?.lua"' % ROOT.as_posix())
     Core = lua.eval('require "sim_core/core"')
     cfg = to_lua(lua, CFG)
     special = lua.table()

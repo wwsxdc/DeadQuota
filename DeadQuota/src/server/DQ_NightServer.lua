@@ -31,11 +31,9 @@ local function materialize(i,c)
                         b.x=c.x+x b.y=c.y+y
                         if D.free(b) then
                             local q=D.square(b)
-                            local o=IsoObject.new(q,D.Config.sprites.night,"DQ_Night")
+                            local o=D.newProp(q,D.Config.sprites.night,"DQ_Night")
                             o:getModData().dqNight=c.id
-                            q:AddTileObject(o)
-                            o:transmitCompleteItemToClients()
-                            D.block(q,"night:"..c.id)
+                            D.publishProp(q,o)
                             D.patch{D.P.set("nightCrates.#"..i..".x",b.x),D.P.set("nightCrates.#"..i..".y",b.y),D.P.set("nightCrates.#"..i..".placed",true)}
                             D.sync()
                             return

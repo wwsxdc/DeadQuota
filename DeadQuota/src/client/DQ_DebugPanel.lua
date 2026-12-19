@@ -244,8 +244,11 @@ function Win:createChildren()
         self:setStatus("dumped to the log (client now, server next)",false) self:fillLog()
     end)
     btn(x,y0+312-0,138,"Live screamer",function() D.request("DebugLiveScreamer",{}) end)
-    btn(x+144,y0+284,138,"+1000 credits",function() D.request("DebugCredits",{amount=1000}) end)
-    btn(x+288,y0+284,138,"Time 20:55",function() D.request("DebugTime",{hour=20.92}) end)
+    btn(x+144,y0+284,70,"+1000 CR",function() D.request("DebugCredits",{amount=1000}) end)
+    btn(x+218,y0+284,46,"POI",function() D.request("DebugPOI",{}) end)
+    btn(x+268,y0+284,86,"Reset limits",function() D.request("DebugResetLimits",{}) end)
+
+    btn(x+358,y0+284,68,"20:55",function() D.request("DebugTime",{hour=20.92}) end)
     self.logList=ISScrollingListBox:new(x,y0+452,426,self.height-y0-452-8)
     self.logList:initialise() self.logList:instantiate()
     self.logList.itemheight=17 self.logList.font=UIFont.Small self.logList.drawBorder=true

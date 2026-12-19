@@ -16,25 +16,6 @@ DQ.Config = {
         ["Base.Antibiotics"]=45,["Base.SutureNeedle"]=35,["Base.Generator"]=110,
         ["Base.Generator_Yellow"]=110,["Base.Generator_Blue"]=110,["Base.Generator_Old"]=110,
         ["Base.CarBattery1"]=80,["Base.CarBattery2"]=90,["Base.CarBattery3"]=100,
-        ["DeadQuota.ScreamerGland"]=130,["DeadQuota.BlackBox"]=250},
-    Shop={
-        {name="Бензин / 3 канистры",price=120,items={"Base.PetrolCan","Base.PetrolCan","Base.PetrolCan"}},
-        {name="Патроны",price=160,items={"Base.Bullets9mmBox"}},
-        {name="Боевая медицина",price=180,items={"Base.Bandage","Base.SutureNeedle","Base.Antibiotics","DeadQuota.Stimulant","DeadQuota.Stimulant","DeadQuota.Stimulant"}},
-        {name="Реанимация авто",price=220,items={"Base.Screwdriver","Base.DuctTape","Base.Wrench","Base.DuctTape","Base.CarBattery1"}},
-        {name="Шумовая приманка",price=220,items={"Base.AlarmClock2"}},
-        {name="Фонарь",price=260,items={"Base.Torch","Base.Battery"}},
-        {name="Глушитель",price=320,items={"DeadQuota.Suppressor"}},
-        {name="Глушилка на ночь",price=450,items={"DeadQuota.Jammer"}},
-        {name="Апгрейд радара",price=400,upgrade="radarUpgraded",items={}},
-        {name="Сыворотка",price=650,items={"DeadQuota.Serum"}}
-        ,{name="Сухпай и вода",price=70,items={"Base.GranolaBar","Base.Chocolate","Base.WaterRationCan"}},
-        {name="Бесшумный резак",price=90,items={"DeadQuota.SilentCutter"}},
-        {name="Набор зажигания",price=100,items={"DeadQuota.HotwireKit"}},
-        {name="Ближний бой",price=120,items={"Base.Crowbar","Base.BaseballBat"}},
-        {name="Противогаз",price=130,items={"Base.Hat_GasMask","Base.GasmaskFilter","Base.GasmaskFilter"}},
-        {name="Термитная установка",price=350,items={"DeadQuota.ThermiteRig"}},
-        {name="Сброс за 8 секунд",price=250,upgrade="fast",items={}},
-        {name="Охлаждение ящика",price=300,upgrade="cool",items={}}
-    }}
+        ["DeadQuota.ScreamerGland"]=130,["DeadQuota.BlackBox"]=250,["DeadQuota.SquadDogtag"]=180},
+    Shop=require "DQ_ShopConfig"}
 return DQ.Config

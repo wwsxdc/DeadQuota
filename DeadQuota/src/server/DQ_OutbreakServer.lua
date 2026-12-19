@@ -24,10 +24,31 @@ Events.OnPlayerDeath.Add(D.guard("resetKit",function(p)
 end))
 function D.join(p,s)
     local m=D.roster(p,s)
-    if not m.kit then
-        m.kit=true
-        D.log("join",p:getOnlineID().." role="..D.role(p))
-        for _,n in ipairs({"Base.Crowbar","Base.Torch","Base.Battery","Base.Bandage","Base.GranolaBar","DeadQuota.FieldGPS"}) do D.give(p:getInventory(),n) end
+    local md=p:getModData()
+    if not m.kit and not md.DQ_KitGiven and D.sec()>=(m.retryKit or 0) then
+        m.retryKit=D.sec()+5
+        local role=D.role(p)
+        local inv=p:getInventory()
+        local items=D.prepareKit(role)
+        if not items then D.log("kit.failed",role) return end
+        m.kit=true md.DQ_KitGiven=true
+        -- Never clear the belongings of a returning survivor.
+        if role~="" and p.clearWornItems and p:getHoursSurvived()<0.25 then
+            p:clearWornItems()
+            D.each(inv:getItems(),function(i)
+                if instanceof(i,"Clothing") or i:getFullType()=="Base.KeyRing" or i:getFullType()=="Base.Belt2" then
+                    inv:Remove(i) sendRemoveItemFromContainer(inv,i)
+                end
+            end)
+        end
+        local blocked=ModData.getOrCreate("DeadQuota_StarterIds")
+        for _,item in ipairs(items) do
+            blocked[tostring(item:getID())]=true
+            D.give(inv,item)
+        end
+        D.send(p,"EquipKit",{})
+        D.log("join",p:getOnlineID().." role="..role.." kit="..#items)
+        D.equipKit(p)
     end
     if not s.fob.initialized then
         local f=D.Config.base
@@ -61,14 +82,14 @@ end
 function A.Hotwire(p,a,s)
     local v=p:getVehicle()
     if not v or v:getDriver()~=p or v:isHotwired() then return end
-    if D.role(p)=="driver" or take(p,"DeadQuota.HotwireKit") then
+    if D.role(p)=="engineer" or take(p,"DeadQuota.HotwireKit") then
         v:setHotwired(true) D.alert("Зажигание подключено",p)
     end
 end
 function A.Patch(p,a,s)
     local v=p:getVehicle()
     if not v or v:getDriver()~=p or D.fieldPatch then return end
-    local pro=D.role(p)=="driver"
+    local pro=D.role(p)=="engineer"
     local part=v:getPartById("Engine")
     if part and part:getCondition()<100 and p:getInventory():containsTypeRecurse("Base.DuctTape") then
         D.fieldPatch={by=p:getUsername(),car=v:getId(),left=pro and 5 or 10,amount=pro and 30 or 15}   -- adapter-local runtime, not State

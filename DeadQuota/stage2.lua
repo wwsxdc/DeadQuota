@@ -1,19 +1,17 @@
 s.credits=3500
 local old=s.credits
-cmd(p,"BuyUpgrade",{itemId=17}) cmd(p,"BuyUpgrade",{itemId=17})
-assert(s.fast and s.credits==old-250)
-cmd(p,"BuySupply",{itemId=16})
-local c=s.drops[1]
-assert(c.due==real+8)
+cmd(p,"BuyUpgrade",{itemId=18}) cmd(p,"BuyUpgrade",{itemId=18})
+assert(s.cool and s.credits==old-300)
+local pod=D.findPod(s.pod)
 local count=#p.c.items
-p.x=c.x p.y=c.y
-cmd(p,"Claim",{id=c.id})
-assert(not c.landed and #p.c.items==count)
-real=real+8 D.deliveryStep(s,real)
-cmd(b,"Claim",{id=c.id}) assert(#s.drops==1)
-cmd(p,"Claim",{id=c.id}) cmd(p,"Claim",{id=c.id})
-assert(#p.c.items==count+1 and #s.drops==0)
+cmd(p,"BuySupply",{itemId=16})
+local rig=pod.items[1]
+assert(rig:getFullType()=="DeadQuota.ThermiteRig" and not D.price(rig))
+pod:Remove(rig) p.c:AddItem(rig)
 p.md={} D.join(p,s) assert(#p.c.items==count+1)
+cmd(p,"BuySupply",{itemId=8}) cmd(b,"BuySupply",{itemId=8})
+assert(#pod.items==1 and D.field().used["8"]==1)
+cmd(p,"BuySupply",{itemId=19}) assert(#pod.items==5)
 local f=s.sites[1]
 p.x=f.x p.y=f.y
 cmd(p,"PlaceThermite",{id=1})

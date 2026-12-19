@@ -15,7 +15,7 @@ function prep(user,name)
 end
 prep(p,"p") prep(b,"b")
 D.join(p,s) D.join(p,s)
-assert(#p.c.items==6 and s.fob.initialized and s.finish==231)
+assert(p.md.DQ_KitGiven and #p.c.items>=38 and s.fob.initialized and s.finish==231)
 assert(D.target(1,2)==490 and D.target(2,2)==1120 and D.target(3,2)==1960)
 assert(D.target(3,1)==1400 and D.target(1,3)==630)
 assert(s.quotaTarget==490)

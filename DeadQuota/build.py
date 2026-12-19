@@ -4,13 +4,14 @@ ROOT=Path(__file__).resolve().parent
 out=ROOT.parent/"outputs"
 out.mkdir(exist_ok=True,parents=True)
 rng=random.Random(310)
-VERSION="0.4.0"
+VERSION="0.5.0-local"
 items={
  "ThermiteRig":("Термитная установка","Thermite rig",""),
  "HotwireKit":("Набор зажигания","Hotwire kit",""),
  "SilentCutter":("Бесшумный резак","Silent cutter",""),
  "FieldGPS":("Полевой GPS","Field GPS",""),
  "BioSample":("Био-образец","Bio Sample","Antibiotics"),
+ "SquadDogtag":("Жетон отряда","Squad dog tag","Necklace_Dogtags"),
  "BlackBox":("Чёрный ящик","Black Box","RadioBlack"),
  "ScreamerGland":("Железа Крикуна","Screamer Gland","Bandage"),
  "Stimulant":("Стимулятор","Stimulant","SutureNeedle"),
@@ -22,7 +23,7 @@ sys.path.insert(0,str(ROOT/"tools"))
 import sounds as sound_tool, scenes as scene_tool
 def put(path,text):
  path.parent.mkdir(parents=True,exist_ok=True)
- path.write_text(text,encoding="utf8")
+ path.write_text(text.replace("\r\n","\n"),encoding="utf8",newline="\n")
 def archive(dest,path):
  with zipfile.ZipFile(dest,"w",compression=zipfile.ZIP_DEFLATED) as z:
   for f in path.rglob("*"):
@@ -43,25 +44,25 @@ for v in [42]:
  if v==42:
   ui={}
   roles=[
-   ("medic","Био-медик","doctor2","Lightfoot=3;Sprinting=3","","Образцы хранятся 6 ч. Стерильные повязки, устойчивость к спорам и стимуляторам."),
-   ("engineer","Сапёр-инженер","hammer2","Electricity=5;Woodwork=5","","Тихое вскрытие, быстрые баррикады, термит без сбоев за 120 с."),
-   ("driver","Механик-водитель","mechanic","Mechanics=5;MetalWelding=4","burglar","Запуск без ключа, экономный ремонт, устойчивость к биомассе."),
-   ("scout","Разведчик","veteran2","Aiming=5;Reloading=4;Sneak=4","nightvision","Ночное зрение, точный поиск, меньше паники в одиночку.")]
+   ("operative","Оперативник","veteran2","Blunt=1;Aiming=1","","Лом, пистолет, магазин и 15 патронов."),
+   ("engineer","Инженер / Сапёр","hammer2","Mechanics=2;Electricity=1","","Тихое вскрытие и термит без сбоев. Инструменты и зажигание."),
+   ("medic","Медик","doctor2","Doctor=3;Sneak=1","","Медкомплект и стабилизация образцов на 6 ч."),
+   ("scout","Разведчик","parkranger2","Sneak=2;Lightfoot=2;Sprinting=1","","Уточнённые координаты, рация и резак.")]
   prof="module Base\n{\n"
   regs=""
   for key,title,icon,skills,trait,desc in roles:
-   regs+=f'CharacterProfession.register("deadquota:{key}")\n'
+   regs+=f'CharacterProfession.register("deadquota:dq_{key}")\n'
    ui["UI_prof_dq"+key]="DQ / "+title
    ui["UI_profdesc_dq"+key]=desc
    extra=f"GrantedTraits = base:{trait}," if trait else ""
-   prof+=f"""    character_profession_definition deadquota:{key}
+   prof+=f"""    character_profession_definition deadquota:dq_{key}
     {{
-        CharacterProfession = deadquota:{key},
+        CharacterProfession = deadquota:dq_{key},
         Cost = 0,
         UIName = UI_prof_dq{key},
         UIDescription = UI_profdesc_dq{key},
         IconPathName = profession_{icon},
-        XPBoosts = Strength=1;Fitness=1;Nimble=2;{skills},
+        XPBoosts = {skills},
         {extra}
     }}
 """
@@ -96,12 +97,13 @@ for v in [42]:
  for k,(ru,en,icon) in items.items():
   mode="ItemType = base:normal," if v==42 else "Type = Normal,\n        DisplayName = "+en+","
   weight=20 if k=="ThermiteRig" else 0.45 if k=="FieldGPS" else 0.3
-  if k=="FieldGPS": models_txt="StaticModel = DQ_FieldGPS_Hand,\n        WorldStaticModel = DQ_FieldGPS_World,"
+  if k=="SquadDogtag": models_txt="WorldStaticModel = Necklace_Dogtags_Ground,"
+  elif k=="FieldGPS": models_txt="StaticModel = DQ_FieldGPS_Hand,\n        WorldStaticModel = DQ_FieldGPS_World,"
   elif k=="ThermiteRig": models_txt="StaticModel = DQ_ThermiteRig_Hand,\n        WorldStaticModel = DQ_ThermiteRig_World,"
   elif k in CUSTOM: models_txt=f"StaticModel = DQ_{k}_Hand,\n        WorldStaticModel = DQ_{k}_World,"
   else: models_txt=f"StaticModel = DQ{k},\n        WorldStaticModel = DQ{k},"
   held="        primaryAnimMask = HoldingTorchRight,\n        secondaryAnimMask = HoldingTorchLeft,\n" if "_Hand" in models_txt else ""   # the engine draws StaticModel in hand only with these masks
-  txt+=f"    item {k}\n    {{\n        {mode}\n        Icon = DQ_{k},\n        Weight = {weight},\n{held}        {models_txt}\n    }}\n"
+  txt+=f"    item {k}\n    {{\n        {mode}\n        Icon = {icon if k=='SquadDogtag' else 'DQ_'+k},\n        Weight = {weight},\n{held}        {models_txt}\n    }}\n"
  # hidden cosmetic worn by Screamer zombies (clothing item DQ_ScreamerBack, bone-attached static model)
  txt+="    item ScreamerBack\n    {\n        DisplayCategory = MaleBody,\n        ItemType = base:clothing,\n        BodyLocation = base:zeddmg,\n        ClothingItem = DQ_ScreamerBack,\n        WorldRender = false,\n        hidden = true,\n    }\n"
  put(sc/"DeadQuota_Items.txt",txt+"}\n")
@@ -136,7 +138,7 @@ Events.OnConnected.Add(apply)
 """)
  # --- 3D models: FBX world items and the static clothing mesh
  shutil.copytree("assets/models",media/"models_X",dirs_exist_ok=True)
- models(media,{k:x for k,x in items.items() if k not in CUSTOM and k!="FieldGPS"})
+ models(media,{k:x for k,x in items.items() if k not in CUSTOM and k not in ("FieldGPS","SquadDogtag")})
  BACK_GUID=str(uuid.uuid5(uuid.NAMESPACE_URL,"DeadQuota/ScreamerBack"))
  put(media/"clothing/clothingItems/DQ_ScreamerBack.xml",f"""<?xml version="1.0" encoding="utf-8"?>
 <clothingItem>
@@ -180,7 +182,7 @@ shutil.copytree("textures",test/"textures",dirs_exist_ok=True)
 shutil.copytree("src",test/"src",dirs_exist_ok=True)
 shutil.copytree("tools",test/"tools",dirs_exist_ok=True)
 shutil.copytree("assets",test/"assets",dirs_exist_ok=True)
-for path in [Path("assets.py"),Path("test.lua"),Path("test.py"),Path("build.py"),Path("Collect-DeadQuota.ps1"),*Path(".").glob("stage*.lua")]:shutil.copy(path,test)
+for path in [Path("assets.py"),Path("simtest.lua"),Path("test.lua"),Path("test.py"),Path("build.py"),Path("Collect-DeadQuota.ps1"),*Path(".").glob("stage*.lua")]:shutil.copy(path,test)
 put(test/"README.txt","Python 3 + lupa 2.9. Run python test.py in this directory. Run python build.py for ZIP files in ../outputs. Mock environment only.")
 archive(out/"DeadQuota-source.zip",test)
 

@@ -14,7 +14,7 @@ local DIRS={"N","NE","E","SE","S","SW","W","NW"}
 local SCREEN_DIRS={"UP","UP-R","RIGHT","DN-R","DOWN","DN-L","LEFT","UP-L"}   -- direction on the screen towards the tracked target
 
 local function held(p)
-    for _,i in ipairs({p:getPrimaryHandItem(),p:getSecondaryHandItem()}) do
+    for _,i in pairs({p:getPrimaryHandItem(),p:getSecondaryHandItem()}) do
         if i and i:getFullType()==TYPE then return true end
     end
     return false
@@ -22,6 +22,19 @@ end
 
 D.gpsHeld=held     -- other UI (route menu) shows bearings and distances only while the GPS is in a hand
 
+local ping=0
+Events.OnTick.Add(function()
+    local s=D.client
+    if not s.bx or not D.Audio.enabled or D.sec()<ping then return end
+    ping=D.sec()+0.5
+    local p=getPlayer()
+    if not p or p:isDead() or not held(p) then return end
+    local r=D.dist(D.pos(p),{x=s.bx,y=s.by,z=0})
+    if r<=80 then
+        ping=D.sec()+0.35+r/28
+        getSoundManager():playUISound("DQ_SampleBeep")
+    end
+end)
 local function heading(p)
     local f=p:getForwardDirection()
     local deg=math.deg(math.atan2(f:getX(),-f:getY()))   -- 0 = north (-y), 90 = east (+x)

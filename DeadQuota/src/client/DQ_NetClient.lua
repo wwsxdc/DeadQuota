@@ -45,6 +45,10 @@ end
 
 function D.handlers.BroadcastAlert(a)
     D.log("alert",a.code or "notice")
+    if D.Audio.enabled and a.code then
+        if a.code=="shop-ok" or string.sub(a.code,1,10)=="submitted=" then getSoundManager():playUISound("DQ_DropPod")
+        elseif a.code=="shop-error" then getSoundManager():playUISound("DQ_SampleSpoiled") end
+    end
     D.message=localized(a.text) D.untilTime=D.sec()+7
     if a.code=="siren" and D.scn and D.client.ready and D.Audio.enabled then
         D.scn.play("siren_pulse",{at={x=D.client.x,y=D.client.y,z=D.client.z}})   -- the FOB itself, not the listener
